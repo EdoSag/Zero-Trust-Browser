@@ -967,6 +967,9 @@ class _BrowserHomeState extends ConsumerState<BrowserHome>
   Future<void> _askAssist(BrowserTab tab) async {
     final Article? a = Article.fromJson(await _engine.article(tab.id));
     if (!mounted) return;
+    // Private tabs may have locked while the article was read: the listener
+    // below only hears later changes, so never open the sheet over the lock.
+    if (tab.private && ref.read(privateLockProvider)) return;
     final String text = a == null ? '' : pageTextForAssist(a);
     if (text.trim().isEmpty) {
       _snack(tab.javascript ? l.assistCant : l.readerNeedsJs);
