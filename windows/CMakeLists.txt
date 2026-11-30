@@ -61,6 +61,16 @@ add_subdirectory("runner")
 # them to the application.
 include(flutter/generated_plugins.cmake)
 
+# local_auth_windows (it comes with the shared core) is built with /await,
+# which pulls in <experimental/coroutine>. Visual Studio 2026 turns that
+# header's deprecation into a build error unless this is defined. On older
+# compilers the definition does nothing. Remove it once the plugin moves to
+# the C++20 <coroutine> header.
+if(TARGET local_auth_windows_plugin)
+  target_compile_definitions(local_auth_windows_plugin PRIVATE
+    "_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS")
+endif()
+
 
 # === Installation ===
 # Support files are copied into place next to the executable, so that it can
