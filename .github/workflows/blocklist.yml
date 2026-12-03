@@ -27,7 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
       - name: Get EasyList, EasyPrivacy and the EasyList Cookie List
         run: git clone --depth 1 https://github.com/easylist/easylist.git "$RUNNER_TEMP/easylist"
