@@ -201,6 +201,7 @@ return true;})(""" + JSONObject.quote(code) + ");"
 var T={'':1,text:1,tel:1,number:1,password:1,'month':1};
 var KINDS=[['csc',/cvv|cvc|csc|cid|security.?code|card.?code|verification|קוד.?(אבטחה|האבטחה|בטחון|ביטחון)|ספרות.?בגב/i],
 ['name',/card.?holder|holder.?name|name.?on.?card|cc.?name|card.?name|שם.?(בעל|על).?(ה)?כרטיס/i],
+['exp',/mm\s*[\/\-]?\s*(yy|aa)|(month|חודש)\s*[\/\-]\s*(year|שנה)/i],
 ['month',/exp\w*.?(month|mm)\b|(month|mm).?exp|cc.?month|card.?month|^month$|חודש/i],
 ['year',/exp\w*.?(year|yy)|(year|yy).?exp|cc.?year|card.?year|^year$|שנה/i],
 ['exp',/expir|exp.?date|mm.?\/?.?yy|valid.?(thru|until|to)|^exp$|cc.?exp|card.?exp|תוקף|תפוגה/i],
