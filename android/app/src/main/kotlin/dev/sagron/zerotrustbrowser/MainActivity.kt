@@ -1,6 +1,7 @@
 package dev.sagron.zerotrustbrowser
 
 import android.Manifest
+import bz.zerotrust.core.ZtScreenGuard
 import android.app.PictureInPictureParams
 import android.app.role.RoleManager
 import android.content.ActivityNotFoundException
@@ -1535,7 +1536,10 @@ class MainActivity : FlutterFragmentActivity(), ZtTab.TabHost {
         val blank = secure || (hideRecents && Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU)
         if (blank) {
             window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        } else {
+        } else if (!ZtScreenGuard.isOn(this)) {
+            // Leaving a private tab only lifts the flag when the person has
+            // not asked for screenshots to be blocked in the whole app
+            // (Settings > Security > Allow screenshots, off).
             window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(!hideRecents)
