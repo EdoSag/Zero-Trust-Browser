@@ -188,6 +188,93 @@ if(f.boxes){if(f.list.length<C.length)return false;for(var i=0;i<C.length;i++)pu
 else put(f.list[0],C);
 return true;})(""" + JSONObject.quote(code) + ");"
 
+    // ---- Fill card (payment card details from ZT Wallet) -------------------
+
+    /**
+     * Finds the page's payment card fields in the top frame: by their
+     * autocomplete names (cc-number, cc-exp, cc-exp-month, cc-exp-year,
+     * cc-name, cc-csc) first, then by name, label or placeholder. Returns
+     * the fields by kind, or null without a card number field. Card fields
+     * inside another site's frame (hosted payment forms) can't be reached.
+     */
+    private const val FIND_CARD = """function ztFindCard(){
+var T={'':1,text:1,tel:1,number:1,password:1,'month':1};
+var KINDS=[['csc',/cvv|cvc|csc|cid|security.?code|card.?code|verification|קוד.?(אבטחה|האבטחה|בטחון|ביטחון)|ספרות.?בגב/i],
+['name',/card.?holder|holder.?name|name.?on.?card|cc.?name|card.?name|שם.?(בעל|על).?(ה)?כרטיס/i],
+['month',/exp\w*.?(month|mm)\b|(month|mm).?exp|cc.?month|card.?month|^month$|חודש/i],
+['year',/exp\w*.?(year|yy)|(year|yy).?exp|cc.?year|card.?year|^year$|שנה/i],
+['exp',/expir|exp.?date|mm.?\/?.?yy|valid.?(thru|until|to)|^exp$|cc.?exp|card.?exp|תוקף|תפוגה/i],
+['number',/card.?(num|no\b)|cc.?(num|no\b)|cardnumber|ccnum|credit.?card|debit.?card|\bpan\b|מספר.?(ה)?כרטיס/i]];
+var AC={'cc-number':'number','cc-exp':'exp','cc-exp-month':'month','cc-exp-year':'year','cc-name':'name','cc-csc':'csc'};
+var NOT=/zip|postal|phone|email|coupon|promo|gift|search/i;
+function seen(e){if(e.disabled||e.readOnly)return false;var r=e.getBoundingClientRect();return r.width>0&&r.height>0;}
+function ok(e){if(!seen(e))return false;if(e.tagName==='SELECT')return true;return !!T[(e.getAttribute('type')||'').toLowerCase()];}
+function words(e){var l='';try{if(e.labels&&e.labels.length)l=e.labels[0].textContent||'';}catch(x){}
+return [e.name,e.id,e.getAttribute('aria-label'),e.getAttribute('placeholder'),e.getAttribute('data-testid'),l].join(' ');}
+var all=[].slice.call(document.querySelectorAll('input,select')).filter(ok);
+var f={};
+all.forEach(function(e){var a=(e.getAttribute('autocomplete')||'').toLowerCase().split(/\s+/);
+for(var i=0;i<a.length;i++){var k=AC[a[i]];if(k&&!f[k])f[k]=e;}});
+all.forEach(function(e){if(e.getAttribute('autocomplete')&&/cc-/i.test(e.getAttribute('autocomplete')))return;
+var w=words(e);if(NOT.test(w))return;
+for(var i=0;i<KINDS.length;i++){var k=KINDS[i][0];if(KINDS[i][1].test(w)){if(!f[k])f[k]=e;return;}}});
+if(!f.number)return null;
+return f;}"""
+
+    /**
+     * WL4: the top frame tells the app ("ztCard" listener) when it has a
+     * card number field, also when one appears later (checkout steps). The
+     * listener is hidden from the page.
+     */
+    const val CARD_FIELDS = """(function(){
+if(window.top!==window||location.protocol!=='https:')return;
+var P=window.ztCard;if(!P)return;
+try{delete window.ztCard;}catch(e){}
+""" + FIND_CARD + """
+var last=null,timer=0;
+function check(){timer=0;var now=ztFindCard()?'1':'0';if(now!==last){last=now;try{P.postMessage(now);}catch(e){}}}
+function soon(){if(!timer)timer=setTimeout(check,700);}
+document.addEventListener('DOMContentLoaded',check);
+window.addEventListener('load',check);
+document.addEventListener('focusin',function(e){if(e.target&&(e.target.tagName==='INPUT'||e.target.tagName==='SELECT'))check();},true);
+try{new MutationObserver(soon).observe(document,{childList:true,subtree:true,attributes:true,attributeFilter:['style','class','hidden','disabled']});}catch(e){}
+})();"""
+
+    /** Whether the page has a card number field ("true"/"false"). */
+    const val HAS_CARD_FIELD =
+        "(function(){if(location.protocol!=='https:')return false;" + FIND_CARD + "return !!ztFindCard();})()"
+
+    /**
+     * Puts the card in [card] (keys number, month (2 digits), year (4
+     * digits), name, csc; each already checked) into the page's card fields
+     * the way typing does. A combined expiry field gets MM/YY, MM/YYYY or
+     * MMYY as its size and placeholder ask. Returns true when the number
+     * went in.
+     */
+    fun fillCard(card: Map<String, String>): String = "(function(C){" + FIND_CARD + """
+if(location.protocol!=='https:')return false;
+var f=ztFindCard();if(!f)return false;
+var setI=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;
+var setS=Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set;
+function fire(e){e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));}
+function pick(e,list){for(var i=0;i<e.options.length;i++){var o=e.options[i],v=(o.value||'').trim(),t=(o.text||'').trim();
+for(var j=0;j<list.length;j++){if(v===list[j]||t===list[j]){setS.call(e,o.value);fire(e);return true;}}}return false;}
+function put(e,v,opts){if(!e||!v)return false;if(e.tagName==='SELECT')return pick(e,opts||[v]);
+try{e.focus();}catch(x){}var m=e.maxLength;if(m>0&&v.length>m)v=v.substring(0,m);setI.call(e,v);fire(e);return true;}
+var mm=C.month||'',yyyy=C.year||'',yy=yyyy.slice(-2),m1=mm?String(parseInt(mm,10)):'';
+var ok=put(f.number,C.number);
+if(f.exp&&f.exp!==f.month&&f.exp!==f.year&&mm&&yyyy){var e=f.exp,ph=((e.getAttribute('placeholder')||'')+' '+(e.getAttribute('aria-label')||'')).toLowerCase(),m=e.maxLength;
+if(e.tagName==='SELECT')pick(e,[mm+'/'+yy,mm+'/'+yyyy,mm+yy]);
+else if(e.getAttribute('type')==='month')put(e,yyyy+'-'+mm);
+else if(/yyyy|aaaa|ssss/.test(ph)||m>=7&&m<=9&&!/yy\b/.test(ph))put(e,mm+'/'+yyyy);
+else if(m===4)put(e,mm+yy);else put(e,mm+'/'+yy);}
+if(f.month&&mm)put(f.month,mm,[mm,m1]);
+if(f.year&&yyyy){var y=f.year;if(y.tagName==='SELECT')pick(y,[yyyy,yy]);else put(y,y.maxLength===2||/^yy$|\byy\b/i.test(y.getAttribute('placeholder')||'')?yy:yyyy);}
+if(f.name&&C.name)put(f.name,C.name);
+if(f.csc&&C.csc)put(f.csc,C.csc);
+if(ok){try{f.number.focus();}catch(x){}}
+return ok;})(""" + JSONObject(card as Map<*, *>).toString() + ");"
+
     private var translateSrc: String? = null
 
     /**

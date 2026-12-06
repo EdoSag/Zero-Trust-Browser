@@ -4111,6 +4111,66 @@ abstract class AppL10n {
   /// **'Fill code doesn\'t work here'**
   String get fillCodeUnavailable;
 
+  /// Button and menu item: fill a payment card from ZT Wallet into the page
+  ///
+  /// In en, this message translates to:
+  /// **'Fill card'**
+  String get fillCard;
+
+  /// No description provided for @fillCardSub.
+  ///
+  /// In en, this message translates to:
+  /// **'From ZT Wallet'**
+  String get fillCardSub;
+
+  /// Bar above the toolbar when an https page has payment card fields
+  ///
+  /// In en, this message translates to:
+  /// **'This page asks for a payment card'**
+  String get fillCardAsked;
+
+  /// No description provided for @fillCardFilled.
+  ///
+  /// In en, this message translates to:
+  /// **'Card filled in. Check the details before you pay.'**
+  String get fillCardFilled;
+
+  /// No description provided for @fillCardMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Install ZT Wallet to fill cards'**
+  String get fillCardMissing;
+
+  /// No description provided for @fillCardInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'ZT Wallet didn\'t send a valid card number'**
+  String get fillCardInvalid;
+
+  /// No description provided for @fillCardMoved.
+  ///
+  /// In en, this message translates to:
+  /// **'The page changed, so the card wasn\'t filled in'**
+  String get fillCardMoved;
+
+  /// No description provided for @fillCardNoField.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t find the card fields. Some shops ask for the card in a separate secure box: tap the card number there and use ZT Keyboard\'s card button.'**
+  String get fillCardNoField;
+
+  /// No description provided for @fillCardInsecure.
+  ///
+  /// In en, this message translates to:
+  /// **'Cards are only filled on secure (https) pages'**
+  String get fillCardInsecure;
+
+  /// No description provided for @fillCardUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill card doesn\'t work here'**
+  String get fillCardUnavailable;
+
   /// No description provided for @assistAsk.
   ///
   /// In en, this message translates to:

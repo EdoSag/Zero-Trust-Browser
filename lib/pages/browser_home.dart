@@ -36,6 +36,7 @@ import 'package:zerotrust_browser/pages/privacy_report_page.dart';
 import 'package:zerotrust_browser/pages/reading_list_page.dart';
 import 'package:zerotrust_browser/pages/scripts_page.dart';
 import 'package:zerotrust_browser/pages/send_tab_sheet.dart';
+import 'package:zerotrust_browser/pages/fill_card_bar.dart';
 import 'package:zerotrust_browser/pages/fill_code_bar.dart';
 import 'package:zerotrust_browser/pages/page_assist_sheet.dart';
 import 'package:zerotrust_browser/pages/translate_sheet.dart';
@@ -76,6 +77,9 @@ class _BrowserHomeState extends ConsumerState<BrowserHome>
 
   /// The page ("tab id url") whose Fill code bar was closed.
   String? _codeBarClosed;
+
+  /// The page ("tab id url") whose Fill card bar was closed.
+  String? _cardBarClosed;
   bool _finding = false;
   String _findResult = '';
   bool _pruned = false;
@@ -165,6 +169,7 @@ class _BrowserHomeState extends ConsumerState<BrowserHome>
     if (state != AppLifecycleState.resumed) return;
     // ZT Authenticator may have been installed or removed meanwhile.
     ref.invalidate(authenticatorInstalledProvider);
+    ref.invalidate(walletInstalledProvider);
     final int? days = _settings.closeTabsAfterDays;
     if (days != null) _tabs.closeUnused(days).ignore();
     ref.read(blocklistUpdaterProvider).checkIfDue().ignore();
@@ -786,6 +791,16 @@ class _BrowserHomeState extends ConsumerState<BrowserHome>
     }
   }
 
+  /// Whether ZT Wallet is on the phone, checked again each time.
+  Future<bool> _wallet() async {
+    ref.invalidate(walletInstalledProvider);
+    try {
+      return await ref.read(walletInstalledProvider.future);
+    } on Object {
+      return false;
+    }
+  }
+
   Future<void> _toApp(
     String package,
     String action, {
@@ -1211,6 +1226,7 @@ class _BrowserHomeState extends ConsumerState<BrowserHome>
     final bool pinned = onPage && _settings.isPinned(tab.url!);
     final Set<String> apps = onPage ? await _ztApps() : const <String>{};
     final bool authenticator = onPage && await _authenticator();
+    final bool wallet = onPage && tab.secure && await _wallet();
     final bool assist = onPage && await _assistHere();
     final List<ScriptCommand> commands = onPage
         ? await _engine.scriptCommands(tab.id)
@@ -1404,6 +1420,15 @@ class _BrowserHomeState extends ConsumerState<BrowserHome>
                     subtitle: Text(l.fillCodeSub),
                     onTap: () =>
                         run(() => fillCodeFromAuthenticator(context, ref, tab)),
+                  ),
+                if (wallet)
+                  ListTile(
+                    key: const Key('menu_fill_card'),
+                    leading: const Icon(Icons.credit_card),
+                    title: Text(l.fillCard),
+                    subtitle: Text(l.fillCardSub),
+                    onTap: () =>
+                        run(() => fillCardFromWallet(context, ref, tab)),
                   ),
                 if (onPage && !tab.private)
                   ListTile(
@@ -1699,6 +1724,17 @@ class _BrowserHomeState extends ConsumerState<BrowserHome>
                     tab: tab,
                     onClose: () =>
                         setState(() => _codeBarClosed = '${tab.id} ${tab.url}'),
+                  )
+                else if (tab != null &&
+                    tab.cardField &&
+                    tab.secure &&
+                    !_editing &&
+                    _cardBarClosed != '${tab.id} ${tab.url}' &&
+                    (ref.watch(walletInstalledProvider).value ?? false))
+                  FillCardBar(
+                    tab: tab,
+                    onClose: () =>
+                        setState(() => _cardBarClosed = '${tab.id} ${tab.url}'),
                   ),
                 if (reading.active) ReadAloudBar(state: reading),
                 if (!wide)

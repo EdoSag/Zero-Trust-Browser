@@ -152,9 +152,11 @@ void main() {
       'blocked': 7,
       'desktop': false,
       'codeField': true,
+      'cardField': true,
     });
     final BrowserTab now = c.read(tabsProvider).current!;
     expect(now.codeField, isTrue);
+    expect(now.cardField, isTrue);
     expect(now.url, 'https://a.org/page');
     expect(now.title, 'A page');
     expect(now.blocked, 7);

@@ -198,5 +198,10 @@
             <action android:name="bz.zerotrust.action.PICK_TEXT"/>
             <category android:name="bz.zerotrust.category.ONE_TIME_CODE"/>
         </intent>
+        <!-- Fill card: ZT Wallet hands over a payment card's details. -->
+        <intent>
+            <action android:name="bz.zerotrust.action.PICK_TEXT"/>
+            <category android:name="bz.zerotrust.category.CARD"/>
+        </intent>
     </queries>
 </manifest>

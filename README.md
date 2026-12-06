@@ -49,6 +49,12 @@ Zero-Trust apps, built on
   Authenticator opens for that site, and the code goes straight into the
   page. Only shows when ZT Authenticator is on the phone. See
   [Fill code](#fill-code-zt-authenticator).
+- **Fill card** from ZT Wallet: when a secure (https) page has payment card
+  fields, a bar offers "Fill card" (also in the page menu). ZT Wallet opens,
+  you pick a card after your fingerprint or password, and its number,
+  expiry, name and (if kept on this phone) security code go straight into
+  the page. Only shows when ZT Wallet is on the phone. See
+  [Fill card](#fill-card-zt-wallet).
 - **Translate pages** on the phone, with Firefox's translation engine: the
   page's text never leaves the phone. A language is downloaded the first
   time you pick it, from a signed list.
@@ -323,6 +329,34 @@ Limits, because the engine is Android System WebView:
   into the page only if the tab is still on the same site, and not when
   `bz.zerotrust.extra.VALID_UNTIL` has passed. The code never reaches the
   Dart side, the clipboard or any log.
+
+## Fill card (ZT Wallet)
+
+- `PageScripts.CARD_FIELDS` runs in the top frame of https pages and tells
+  the app (the `ztCard` listener, hidden from the page) whether there is a
+  card number field: `autocomplete="cc-number"` and the other `cc-*` names
+  first, then names, labels and placeholders in English and Hebrew (not
+  postal, phone, email or coupon fields). It checks again when the page
+  changes, so checkout steps count too.
+- "Fill card" opens ZT Wallet with `startActivityForResult` (it only answers
+  a caller signed with the suite key): action
+  `bz.zerotrust.action.PICK_TEXT`, category `bz.zerotrust.category.CARD`,
+  extra `bz.zerotrust.extra.CARD_FIELD` = `all`, plus `FOR_PACKAGE` and
+  `FOR_DOMAIN` as for codes. The browser only opens an app signed with its
+  own key.
+- The answer comes in `bz.zerotrust.extra.CARD_NUMBER`, `CARD_EXPIRY_MONTH`,
+  `CARD_EXPIRY_YEAR` (4 digits), `CARD_NAME` and `CARD_CVV` (only when the
+  security code is kept on that phone). Each is checked before it goes near
+  the page: the number must be 12 to 19 digits and pass the Luhn check, the
+  name keeps only letters, spaces and `. ' -`. Anything else is left out.
+- The card is typed in only on an https page without a certificate error,
+  in the top frame, and only if the tab is still on the same site. A
+  combined expiry field gets `MM/YY`, `MM/YYYY` or `MMYY` as its size and
+  placeholder ask; month and year drop-downs are picked by value or text.
+  The card never reaches the Dart side, the clipboard or any log.
+- Card boxes inside another site's frame (hosted payment forms such as
+  Stripe or a bank's page) can't be reached from the page. There, tap the
+  field and use ZT Keyboard's card button instead.
 
 ## Texts and languages
 
