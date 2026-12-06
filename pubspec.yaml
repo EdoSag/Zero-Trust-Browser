@@ -1,7 +1,7 @@
 name: zerotrust_browser
 description: "Zero-Trust Browser: a private web browser that blocks trackers, with bookmarks and history end-to-end encrypted in your Zero-Trust account."
 publish_to: none
-version: 0.9.0+29
+version: 0.9.1+30
 
 environment:
   sdk: ^3.9.0
@@ -24,14 +24,14 @@ dependencies:
     git:
       url: https://github.com/EdoSag/Zero-Trust-Core.git
       path: packages/zero_trust_core
-      ref: v1.0.1
+      ref: c1aafc081be6947a727c91726ad5e03f25193e30  # v1.3.0
   # "Ask ZT Assist" about a page: the AI runs in ZT Assist on the same
   # phone. Independent of zero_trust_core, so it may be newer.
   zt_assist:
     git:
       url: https://github.com/EdoSag/Zero-Trust-Core.git
       path: packages/zt_assist
-      ref: d7c08b679c316a209b0f361ce3a76e8054ad9a03
+      ref: c1aafc081be6947a727c91726ad5e03f25193e30  # v1.3.0
   flutter_riverpod: ^3.5.0
   supabase_flutter: ^2.9.0
   # Reset links from account emails (EmailLinks).
@@ -59,7 +59,7 @@ dev_dependencies:
     git:
       url: https://github.com/EdoSag/Zero-Trust-Core.git
       path: packages/zt_release_checks
-      ref: v1.0.1
+      ref: c1aafc081be6947a727c91726ad5e03f25193e30  # v1.3.0
   flutter_test:
     sdk: flutter
   flutter_lints: ^5.0.0
