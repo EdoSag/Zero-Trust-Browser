@@ -2457,6 +2457,37 @@ class AppL10nHe extends AppL10n {
   String get fillCodeUnavailable => 'מילוי קוד לא זמין כאן';
 
   @override
+  String get fillCard => 'מילוי כרטיס';
+
+  @override
+  String get fillCardSub => 'מ־ZT Wallet';
+
+  @override
+  String get fillCardAsked => 'הדף מבקש כרטיס תשלום';
+
+  @override
+  String get fillCardFilled => 'הכרטיס מולא. כדאי לבדוק את הפרטים לפני התשלום.';
+
+  @override
+  String get fillCardMissing => 'כדי למלא כרטיסים יש להתקין את ZT Wallet';
+
+  @override
+  String get fillCardInvalid => 'ZT Wallet לא שלח מספר כרטיס תקין';
+
+  @override
+  String get fillCardMoved => 'הדף השתנה, ולכן הכרטיס לא מולא';
+
+  @override
+  String get fillCardNoField =>
+      'לא נמצאו שדות הכרטיס. יש חנויות שמבקשות את הכרטיס בתיבה מאובטחת נפרדת: אפשר להקיש על מספר הכרטיס שם ולהשתמש בכפתור הכרטיס של ZT Keyboard.';
+
+  @override
+  String get fillCardInsecure => 'כרטיסים ממולאים רק בדפים מאובטחים (https)';
+
+  @override
+  String get fillCardUnavailable => 'מילוי כרטיס לא זמין כאן';
+
+  @override
   String get assistAsk => 'שאלה ל-ZT Assist';
 
   @override

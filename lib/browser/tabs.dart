@@ -34,6 +34,7 @@ class BrowserTab {
     this.lastUsed,
     this.readerable = false,
     this.codeField = false,
+    this.cardField = false,
     this.reader = false,
     this.javascript = true,
     this.translatedFrom,
@@ -81,6 +82,9 @@ class BrowserTab {
   /// The page asks for a one-time code (Fill code from ZT Authenticator).
   final bool codeField;
 
+  /// The https page has payment card fields (Fill card from ZT Wallet).
+  final bool cardField;
+
   /// Showing reader mode.
   final bool reader;
 
@@ -127,6 +131,7 @@ class BrowserTab {
     DateTime? lastUsed,
     bool? readerable,
     bool? codeField,
+    bool? cardField,
     bool? reader,
     bool? javascript,
     String? Function()? translatedFrom,
@@ -155,6 +160,7 @@ class BrowserTab {
     lastUsed: lastUsed ?? this.lastUsed,
     readerable: readerable ?? this.readerable,
     codeField: codeField ?? this.codeField,
+    cardField: cardField ?? this.cardField,
     reader: reader ?? this.reader,
     javascript: javascript ?? this.javascript,
     translatedFrom: translatedFrom != null
@@ -576,6 +582,7 @@ class TabsController extends Notifier<TabsState> {
             shownIdentity: e.get<String>('identity'),
             readerable: e.get<bool>('readerable'),
             codeField: e.get<bool>('codeField'),
+            cardField: e.get<bool>('cardField'),
             reader: e.get<bool>('reader'),
             javascript: e.get<bool>('javascript'),
             translatedFrom: () => e.get<String>('translatedFrom'),

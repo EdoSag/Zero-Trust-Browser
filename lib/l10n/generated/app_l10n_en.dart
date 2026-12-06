@@ -2474,6 +2474,39 @@ class AppL10nEn extends AppL10n {
   String get fillCodeUnavailable => 'Fill code doesn\'t work here';
 
   @override
+  String get fillCard => 'Fill card';
+
+  @override
+  String get fillCardSub => 'From ZT Wallet';
+
+  @override
+  String get fillCardAsked => 'This page asks for a payment card';
+
+  @override
+  String get fillCardFilled =>
+      'Card filled in. Check the details before you pay.';
+
+  @override
+  String get fillCardMissing => 'Install ZT Wallet to fill cards';
+
+  @override
+  String get fillCardInvalid => 'ZT Wallet didn\'t send a valid card number';
+
+  @override
+  String get fillCardMoved => 'The page changed, so the card wasn\'t filled in';
+
+  @override
+  String get fillCardNoField =>
+      'Couldn\'t find the card fields. Some shops ask for the card in a separate secure box: tap the card number there and use ZT Keyboard\'s card button.';
+
+  @override
+  String get fillCardInsecure =>
+      'Cards are only filled on secure (https) pages';
+
+  @override
+  String get fillCardUnavailable => 'Fill card doesn\'t work here';
+
+  @override
   String get assistAsk => 'Ask ZT Assist';
 
   @override
