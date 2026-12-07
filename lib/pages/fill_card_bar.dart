@@ -84,3 +84,15 @@ class FillCardBar extends ConsumerWidget {
     );
   }
 }
+
+/// The fill bar shown under a page: one at a time.
+enum FillBarKind { card, code }
+
+/// Which fill bar to show when a page has a card form ([card]), a one-time
+/// code field ([code]), or what looks like both.
+///
+/// The card bar goes first: a checkout's "Security code" box (the card's
+/// CVV) also reads as a one-time code field, and the code bar would
+/// otherwise hide Fill card. Closing the card bar brings the code bar.
+FillBarKind? chooseFillBar({required bool card, required bool code}) =>
+    card ? FillBarKind.card : (code ? FillBarKind.code : null);
