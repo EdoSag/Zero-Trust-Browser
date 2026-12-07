@@ -35,6 +35,15 @@ void main() {
         .setMockMethodCallHandler(channel, null);
   });
 
+  test('a payment form offers Fill card before Fill code', () {
+    // A checkout's "Security code" box also reads as a one-time code field.
+    expect(chooseFillBar(card: true, code: true), FillBarKind.card);
+    expect(chooseFillBar(card: true, code: false), FillBarKind.card);
+    // A sign-in page, or a card bar the user closed.
+    expect(chooseFillBar(card: false, code: true), FillBarKind.code);
+    expect(chooseFillBar(card: false, code: false), isNull);
+  });
+
   test('every engine answer has a result; unknown ones are unavailable', () {
     expect(FillCardResult.parse('filled'), FillCardResult.filled);
     expect(FillCardResult.parse('missing'), FillCardResult.missing);

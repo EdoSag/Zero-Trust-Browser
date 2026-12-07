@@ -53,6 +53,7 @@ import 'package:zerotrust_browser/widgets/tab_swipe.dart';
 import 'package:zt_assist/zt_assist.dart';
 
 /// The browser once unlocked: address bar, the current tab, toolbar.
+
 class BrowserHome extends ConsumerStatefulWidget {
   const BrowserHome({super.key});
 
@@ -1731,27 +1732,39 @@ class _BrowserHomeState extends ConsumerState<BrowserHome>
                 if (_finding && tab != null) _findBar(tab),
                 if (tab != null && tab.translatedTo != null && !_editing)
                   TranslateBar(tab: tab),
-                if (tab != null &&
-                    tab.codeField &&
-                    !_editing &&
-                    _codeBarClosed != '${tab.id} ${tab.url}' &&
-                    (ref.watch(authenticatorInstalledProvider).value ?? false))
-                  FillCodeBar(
-                    tab: tab,
-                    onClose: () =>
-                        setState(() => _codeBarClosed = '${tab.id} ${tab.url}'),
-                  )
-                else if (tab != null &&
-                    tab.cardField &&
-                    tab.secure &&
-                    !_editing &&
-                    _cardBarClosed != '${tab.id} ${tab.url}' &&
-                    (ref.watch(walletInstalledProvider).value ?? false))
-                  FillCardBar(
-                    tab: tab,
-                    onClose: () =>
-                        setState(() => _cardBarClosed = '${tab.id} ${tab.url}'),
-                  ),
+                ...switch (tab == null || _editing
+                    ? null
+                    : chooseFillBar(
+                        // A card bar only on a secure page, like the fill.
+                        card:
+                            tab.cardField &&
+                            tab.secure &&
+                            _cardBarClosed != '${tab.id} ${tab.url}' &&
+                            (ref.watch(walletInstalledProvider).value ?? false),
+                        code:
+                            tab.codeField &&
+                            _codeBarClosed != '${tab.id} ${tab.url}' &&
+                            (ref.watch(authenticatorInstalledProvider).value ??
+                                false),
+                      )) {
+                  FillBarKind.card => <Widget>[
+                    FillCardBar(
+                      tab: tab!,
+                      onClose: () => setState(
+                        () => _cardBarClosed = '${tab.id} ${tab.url}',
+                      ),
+                    ),
+                  ],
+                  FillBarKind.code => <Widget>[
+                    FillCodeBar(
+                      tab: tab!,
+                      onClose: () => setState(
+                        () => _codeBarClosed = '${tab.id} ${tab.url}',
+                      ),
+                    ),
+                  ],
+                  null => const <Widget>[],
+                },
                 if (reading.active) ReadAloudBar(state: reading),
                 if (!wide)
                   TabSwipe(
