@@ -810,7 +810,38 @@ class ZtTab(
         }
     }
 
+    /**
+     * While a video is full screen, Chromium draws the page through the
+     * full-screen view and this WebView only paints its background. When
+     * the video leaves full screen the page comes back to this WebView,
+     * but inside Flutter's platform view it could stay blank (dark) until
+     * a reload. Taking the WebView out of its place and putting it back
+     * makes Chromium set its drawing up again, the way showing a tab does;
+     * the later redraws cover the moment the system bars come back and the
+     * page changes size.
+     */
+    private fun restorePageAfterFullscreen() {
+        main.post {
+            if (pageGone) return@post
+            view.reseatPage()
+            redrawPage()
+        }
+        for (delay in longArrayOf(150, 500)) {
+            main.postDelayed({ if (!pageGone) redrawPage() }, delay)
+        }
+    }
+
+    private fun redrawPage() {
+        webView.invalidate()
+        view.invalidate()
+        (view.parent as? View)?.invalidate()
+    }
+
+    /** Set by [destroy]: nothing may touch the WebView after it. */
+    private var pageGone = false
+
     fun destroy() {
+        pageGone = true
         if (mediaFrame != null) host.mediaChanged(this, false, null)
         mediaPlaying = false
         mediaFrame = null
@@ -1203,7 +1234,10 @@ class ZtTab(
             host.showFullscreen(view) { callback.onCustomViewHidden() }
         }
 
-        override fun onHideCustomView() = host.hideFullscreen()
+        override fun onHideCustomView() {
+            host.hideFullscreen()
+            restorePageAfterFullscreen()
+        }
 
         /** Camera and microphone: asked per site; anything else refused. */
         override fun onPermissionRequest(request: PermissionRequest) {

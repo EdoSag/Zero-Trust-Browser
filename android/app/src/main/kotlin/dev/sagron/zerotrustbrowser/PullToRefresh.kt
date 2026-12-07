@@ -57,6 +57,20 @@ class PullToRefreshLayout(
         indicator.visibility = View.INVISIBLE
     }
 
+    /**
+     * Takes the page out and puts it straight back, under the circle. The
+     * WebView is told it left the window and came back, which makes it set
+     * its drawing up from scratch (used after a full-screen video).
+     */
+    fun reseatPage() {
+        if (page.parent !== this) return
+        val params = page.layoutParams
+        val focused = page.hasFocus()
+        removeView(page)
+        addView(page, 0, params)
+        if (focused) page.requestFocus()
+    }
+
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         if (ZtTab.pullToRefresh) watch(ev)
         return super.dispatchTouchEvent(ev)
