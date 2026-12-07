@@ -52,7 +52,22 @@ class BrowserSettingsPage extends ConsumerWidget {
   const BrowserSettingsPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context, WidgetRef ref) => ZtSettingsPage(
+    showSyncStatus: true,
+    onSignedOut: () =>
+        Navigator.of(context).popUntil((Route<dynamic> r) => r.isFirst),
+    privacyPolicyUrl: Uri.parse('https://zerotrust.bz/privacy/'),
+    termsUrl: Uri.parse('https://zerotrust.bz/terms/'),
+    supportUrl: Uri.parse('https://zerotrust.bz/support/'),
+    onOpenUrl: (Uri url) =>
+        launchUrl(url, mode: LaunchMode.externalApplication),
+    groups: groups(context, ref),
+  );
+
+  /// The browser's own settings, sorted by subject. Each group is one row
+  /// on the settings home and opens a page with its rows; the search box
+  /// there finds every row.
+  List<ZtSettingsGroup> groups(BuildContext context, WidgetRef ref) {
     final AppL10n l = context.l10n;
     final BrowserSettings s = ref.watch(browserSettingsProvider);
     final BrowserData data = ref.read(browserDataProvider);
@@ -87,421 +102,584 @@ class BrowserSettingsPage extends ConsumerWidget {
       context,
     ).push(MaterialPageRoute<void>(builder: (_) => page));
 
-    return ZtSettingsPage(
-      showSyncStatus: true,
-      onSignedOut: () =>
-          Navigator.of(context).popUntil((Route<dynamic> r) => r.isFirst),
-      privacyPolicyUrl: Uri.parse('https://zerotrust.bz/privacy/'),
-      termsUrl: Uri.parse('https://zerotrust.bz/terms/'),
-      supportUrl: Uri.parse('https://zerotrust.bz/support/'),
-      onOpenUrl: (Uri url) =>
-          launchUrl(url, mode: LaunchMode.externalApplication),
-      appSection: <Widget>[
-        ListTile(
-          leading: const Icon(Icons.open_in_browser),
-          title: Text(l.defaultBrowser),
-          subtitle: Text(isDefault ? l.defaultBrowserOn : l.defaultBrowserOff),
-          onTap: isDefault
-              ? null
-              : () async {
-                  await engine.openDefaultBrowserSettings();
-                  ref.invalidate(_defaultBrowserProvider);
-                },
-        ),
-        ListTile(
-          leading: const Icon(Icons.search),
-          title: Text(l.searchEngine),
-          subtitle: Text(s.engine.name),
-          onTap: () => _pickEngine(context, ref),
-        ),
-        SwitchListTile(
-          secondary: const Icon(Icons.manage_search),
-          title: Text(l.searchSuggestions),
-          subtitle: Text(
-            s.engine.suggest == null
-                ? l.searchSuggestionsNone(s.engine.name)
-                : s.searchSuggestions
-                ? l.searchSuggestionsOn(s.engine.name)
-                : l.searchSuggestionsOff,
-          ),
-          value: s.searchSuggestions && s.engine.suggest != null,
-          onChanged: s.engine.suggest == null
-              ? null
-              : (bool v) => _setSuggestions(context, ref, v),
-        ),
-        _Header(l.privacy),
-        SwitchListTile(
-          secondary: const Icon(Icons.shield_outlined),
-          title: Text(l.blockTrackers),
-          subtitle: Text(
-            listed > 0
-                ? l.blockTrackersCount(
-                    MaterialLocalizations.of(context).formatDecimal(listed),
-                  )
-                : l.blockTrackersNoCount,
-          ),
-          value: s.blockTrackers,
-          onChanged: (bool v) => save(s.copyWith(blockTrackers: v)),
-        ),
-        SwitchListTile(
-          secondary: const Icon(Icons.cookie_outlined),
-          title: Text(l.hideBanners),
-          subtitle: Text(l.hideBannersSub),
-          value: s.hideElements,
-          onChanged: s.blockTrackers
-              ? (bool v) => save(s.copyWith(hideElements: v))
-              : null,
-        ),
-        SwitchListTile(
-          secondary: const Icon(Icons.link_off),
-          title: Text(l.stripTracking),
-          subtitle: Text(l.stripTrackingSub),
-          value: s.stripTracking,
-          onChanged: (bool v) => save(s.copyWith(stripTracking: v)),
-        ),
-        // B-1. Tap the row to check for a newer list now.
-        ListTile(
-          leading: const Icon(Icons.gpp_maybe_outlined),
-          title: Text(l.safeBrowsing),
-          subtitle: Text(
-            safetyDate.length >= 10
-                ? l.safeBrowsingSubDated(safetyDate.substring(0, 10))
-                : l.safeBrowsingSub,
-          ),
-          onTap: () => _checkSafetyList(context, ref),
-          trailing: Switch(
-            value: s.safeBrowsing,
-            onChanged: (bool v) => save(s.copyWith(safeBrowsing: v)),
-          ),
-        ),
-        SwitchListTile(
-          secondary: const Icon(Icons.fingerprint),
-          title: Text(l.fingerprinting),
-          subtitle: Text(l.fingerprintingSub),
-          value: s.fingerprinting,
-          onChanged: (bool v) => save(s.copyWith(fingerprinting: v)),
-        ),
-        ListTile(
-          leading: const Icon(Icons.badge_outlined),
-          title: Text(l.identity),
-          subtitle: Text(
-            s.identityRules.isEmpty
-                ? identityLine
-                : l.identitySummaryRules(s.identityRules.length, identityLine),
-          ),
-          onTap: () => push(const IdentityPage()),
-        ),
-        SwitchListTile(
-          secondary: const Icon(Icons.lock_outline),
-          title: Text(l.httpsOnly),
-          subtitle: Text(l.httpsOnlySub),
-          value: s.httpsOnly,
-          onChanged: (bool v) => save(s.copyWith(httpsOnly: v)),
-        ),
-        ListTile(
-          leading: const Icon(Icons.dns_outlined),
-          title: Text(l.encryptedDns),
-          subtitle: Text(
-            dns['active'] == true
-                ? (dns['server'] is String
-                      ? l.encryptedDnsServer(dns['server']! as String)
-                      : l.encryptedDnsAutomatic)
-                : l.encryptedDnsOff,
-          ),
-          onTap: () async {
-            await Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const EncryptedDnsPage()),
-            );
-            ref.invalidate(privateDnsProvider);
-          },
-        ),
-        ListTile(
-          leading: const Icon(Icons.translate),
-          title: Text(l.translationLanguages),
-          subtitle: Text(l.translationLanguagesSub),
-          onTap: () => push(const TranslationLanguagesPage()),
-        ),
-        // Tap the row for the report; the switch turns counting on or off.
-        ListTile(
-          leading: const Icon(Icons.insights_outlined),
-          title: Text(l.privacyReport),
-          subtitle: Text(l.privacyReportSub),
-          onTap: () => push(const PrivacyReportPage()),
-          trailing: Switch(
-            value: s.privacyReport,
-            onChanged: (bool v) => save(s.copyWith(privacyReport: v)),
-          ),
-        ),
-        ListTile(
-          leading: const Icon(Icons.update),
-          title: Text(l.blocklistUpdates),
-          subtitle: Text(
-            listDate.length >= 10
-                ? l.blocklistUpdatesSubDated(listDate.substring(0, 10))
-                : l.blocklistUpdatesSub,
-          ),
-          onTap: () => _checkBlocklist(context, ref),
-        ),
-        ListTile(
-          leading: const Icon(Icons.rule),
-          title: Text(l.blockRules),
-          subtitle: Text(
-            ownRules == 0 ? l.blockRulesSub : l.blockRulesCount(ownRules),
-          ),
-          onTap: () => push(const BlockRulesPage()),
-        ),
-        ListTile(
-          leading: const Icon(Icons.admin_panel_settings_outlined),
-          title: Text(l.sitePermissions),
-          subtitle: Text(
-            s.sitePermissions.isEmpty
-                ? l.sitePermissionsNone
-                : l.sitePermissionsCount(s.sitePermissions.length),
-          ),
-          onTap: () => push(const SitePermissionsPage()),
-        ),
-        if (s.allowedSites.isNotEmpty)
-          ListTile(
-            leading: const Icon(Icons.remove_moderator_outlined),
-            title: Text(l.sitesWithoutProtection),
-            subtitle: Text(s.allowedSites.join(', ')),
-            onTap: () => _editList(
-              context,
-              s.allowedSites,
-              l.sitesWithoutProtectionExplain,
-              l.protect,
-              (List<String> rest) => save(s.copyWith(allowedSites: rest)),
+    return <ZtSettingsGroup>[
+      ZtSettingsGroup(
+        id: 'general',
+        icon: Icons.tune,
+        title: l.groupGeneral,
+        summary: s.engine.name,
+        rows: <ZtSettingsRow>[
+          ZtSettingsRow.tile(
+            ListTile(
+              leading: const Icon(Icons.open_in_browser),
+              title: Text(l.defaultBrowser),
+              subtitle: Text(
+                isDefault ? l.defaultBrowserOn : l.defaultBrowserOff,
+              ),
+              onTap: isDefault
+                  ? null
+                  : () async {
+                      await engine.openDefaultBrowserSettings();
+                      ref.invalidate(_defaultBrowserProvider);
+                    },
             ),
           ),
-        if (s.javascriptOff.isNotEmpty)
-          ListTile(
-            leading: const Icon(Icons.code_off),
-            title: Text(l.javascriptOff),
-            subtitle: Text(s.javascriptOff.join(', ')),
-            onTap: () => _editList(
-              context,
-              s.javascriptOff,
-              l.javascriptOffExplain,
-              l.turnOn,
-              (List<String> rest) => save(s.copyWith(javascriptOff: rest)),
+          ZtSettingsRow.tile(
+            ListTile(
+              leading: const Icon(Icons.search),
+              title: Text(l.searchEngine),
+              subtitle: Text(s.engine.name),
+              onTap: () => _pickEngine(context, ref),
+            ),
+            keywords: l.kwSearchEngine.split(' '),
+          ),
+          ZtSettingsRow.tile(
+            SwitchListTile(
+              secondary: const Icon(Icons.manage_search),
+              title: Text(l.searchSuggestions),
+              subtitle: Text(
+                s.engine.suggest == null
+                    ? l.searchSuggestionsNone(s.engine.name)
+                    : s.searchSuggestions
+                    ? l.searchSuggestionsOn(s.engine.name)
+                    : l.searchSuggestionsOff,
+              ),
+              value: s.searchSuggestions && s.engine.suggest != null,
+              onChanged: s.engine.suggest == null
+                  ? null
+                  : (bool v) => _setSuggestions(context, ref, v),
             ),
           ),
-        ListTile(
-          leading: const Icon(Icons.password),
-          title: Text(l.passwordManager),
-          subtitle: Text(
-            autofill['supported'] == false
-                ? l.autofillUnsupported
-                : passwordManager != null
-                ? l.autofillActive(passwordManager)
-                : l.autofillPick,
+          ZtSettingsRow.tile(
+            ListTile(
+              leading: const Icon(Icons.password),
+              title: Text(l.passwordManager),
+              subtitle: Text(
+                autofill['supported'] == false
+                    ? l.autofillUnsupported
+                    : passwordManager != null
+                    ? l.autofillActive(passwordManager)
+                    : l.autofillPick,
+              ),
+              onTap: () async {
+                await engine.openAutofillSettings();
+                ref.invalidate(_autofillProvider);
+              },
+            ),
+            keywords: l.kwPasswords.split(' '),
           ),
-          onTap: () async {
-            await engine.openAutofillSettings();
-            ref.invalidate(_autofillProvider);
-          },
-        ),
-        _Header(l.startPageSection),
-        ListTile(
-          leading: const Icon(Icons.push_pin_outlined),
-          title: Text(l.shortcuts),
-          subtitle: s.shortcuts.isEmpty
-              ? null
-              : Text(
-                  <String>[
-                    for (final Shortcut sc in s.shortcuts.take(4)) sc.title,
-                  ].join(', '),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+          ZtSettingsRow.plain(
+            ListTile(
+              leading: const Icon(Icons.info_outline),
+              title: Text(l.credits),
+              subtitle: Text(l.creditsSub),
+            ),
+          ),
+        ],
+      ),
+      ZtSettingsGroup(
+        id: 'blocking',
+        icon: Icons.shield_outlined,
+        title: l.groupBlocking,
+        summary: s.blockTrackers ? l.summaryBlockingOn : l.summaryBlockingOff,
+        rows: <ZtSettingsRow>[
+          // Tap the row for the report; the switch turns counting on or off.
+          ZtSettingsRow.tile(
+            ListTile(
+              leading: const Icon(Icons.insights_outlined),
+              title: Text(l.privacyReport),
+              subtitle: Text(l.privacyReportSub),
+              onTap: () => push(const PrivacyReportPage()),
+              trailing: Switch(
+                value: s.privacyReport,
+                onChanged: (bool v) => save(s.copyWith(privacyReport: v)),
+              ),
+            ),
+          ),
+          ZtSettingsRow.tile(
+            SwitchListTile(
+              secondary: const Icon(Icons.shield_outlined),
+              title: Text(l.blockTrackers),
+              subtitle: Text(
+                listed > 0
+                    ? l.blockTrackersCount(
+                        MaterialLocalizations.of(context).formatDecimal(listed),
+                      )
+                    : l.blockTrackersNoCount,
+              ),
+              value: s.blockTrackers,
+              onChanged: (bool v) => save(s.copyWith(blockTrackers: v)),
+            ),
+            keywords: l.kwTrackers.split(' '),
+          ),
+          ZtSettingsRow.tile(
+            SwitchListTile(
+              secondary: const Icon(Icons.cookie_outlined),
+              title: Text(l.hideBanners),
+              subtitle: Text(l.hideBannersSub),
+              value: s.hideElements,
+              onChanged: s.blockTrackers
+                  ? (bool v) => save(s.copyWith(hideElements: v))
+                  : null,
+            ),
+            keywords: l.kwTrackers.split(' '),
+          ),
+          ZtSettingsRow.tile(
+            SwitchListTile(
+              secondary: const Icon(Icons.link_off),
+              title: Text(l.stripTracking),
+              subtitle: Text(l.stripTrackingSub),
+              value: s.stripTracking,
+              onChanged: (bool v) => save(s.copyWith(stripTracking: v)),
+            ),
+          ),
+          // B-1. Tap the row to check for a newer list now.
+          ZtSettingsRow.tile(
+            ListTile(
+              leading: const Icon(Icons.gpp_maybe_outlined),
+              title: Text(l.safeBrowsing),
+              subtitle: Text(
+                safetyDate.length >= 10
+                    ? l.safeBrowsingSubDated(safetyDate.substring(0, 10))
+                    : l.safeBrowsingSub,
+              ),
+              onTap: () => _checkSafetyList(context, ref),
+              trailing: Switch(
+                value: s.safeBrowsing,
+                onChanged: (bool v) => save(s.copyWith(safeBrowsing: v)),
+              ),
+            ),
+          ),
+          ZtSettingsRow.tile(
+            SwitchListTile(
+              secondary: const Icon(Icons.fingerprint),
+              title: Text(l.fingerprinting),
+              subtitle: Text(l.fingerprintingSub),
+              value: s.fingerprinting,
+              onChanged: (bool v) => save(s.copyWith(fingerprinting: v)),
+            ),
+          ),
+          ZtSettingsRow.tile(
+            ListTile(
+              leading: const Icon(Icons.badge_outlined),
+              title: Text(l.identity),
+              subtitle: Text(
+                s.identityRules.isEmpty
+                    ? identityLine
+                    : l.identitySummaryRules(
+                        s.identityRules.length,
+                        identityLine,
+                      ),
+              ),
+              onTap: () => push(const IdentityPage()),
+            ),
+          ),
+          ZtSettingsRow.tile(
+            SwitchListTile(
+              secondary: const Icon(Icons.lock_outline),
+              title: Text(l.httpsOnly),
+              subtitle: Text(l.httpsOnlySub),
+              value: s.httpsOnly,
+              onChanged: (bool v) => save(s.copyWith(httpsOnly: v)),
+            ),
+          ),
+          ZtSettingsRow.tile(
+            ListTile(
+              leading: const Icon(Icons.dns_outlined),
+              title: Text(l.encryptedDns),
+              subtitle: Text(
+                dns['active'] == true
+                    ? (dns['server'] is String
+                          ? l.encryptedDnsServer(dns['server']! as String)
+                          : l.encryptedDnsAutomatic)
+                    : l.encryptedDnsOff,
+              ),
+              onTap: () async {
+                await Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const EncryptedDnsPage(),
+                  ),
+                );
+                ref.invalidate(privateDnsProvider);
+              },
+            ),
+            keywords: l.kwDns.split(' '),
+          ),
+          ZtSettingsRow.header(l.groupAdvanced),
+          ZtSettingsRow.tile(
+            ListTile(
+              leading: const Icon(Icons.update),
+              title: Text(l.blocklistUpdates),
+              subtitle: Text(
+                listDate.length >= 10
+                    ? l.blocklistUpdatesSubDated(listDate.substring(0, 10))
+                    : l.blocklistUpdatesSub,
+              ),
+              onTap: () => _checkBlocklist(context, ref),
+            ),
+          ),
+          ZtSettingsRow.tile(
+            ListTile(
+              leading: const Icon(Icons.rule),
+              title: Text(l.blockRules),
+              subtitle: Text(
+                ownRules == 0 ? l.blockRulesSub : l.blockRulesCount(ownRules),
+              ),
+              onTap: () => push(const BlockRulesPage()),
+            ),
+          ),
+          ZtSettingsRow.plain(
+            ListTile(
+              leading: const Icon(Icons.gpp_good_outlined),
+              title: Text(l.alwaysOn),
+              subtitle: Text(l.alwaysOnSub),
+            ),
+          ),
+        ],
+      ),
+      ZtSettingsGroup(
+        id: 'sites',
+        icon: Icons.language,
+        title: l.groupSites,
+        summary: s.sitePermissions.isEmpty
+            ? l.sitePermissionsNone
+            : l.sitePermissionsCount(s.sitePermissions.length),
+        rows: <ZtSettingsRow>[
+          ZtSettingsRow.tile(
+            ListTile(
+              leading: const Icon(Icons.admin_panel_settings_outlined),
+              title: Text(l.sitePermissions),
+              subtitle: Text(
+                s.sitePermissions.isEmpty
+                    ? l.sitePermissionsNone
+                    : l.sitePermissionsCount(s.sitePermissions.length),
+              ),
+              onTap: () => push(const SitePermissionsPage()),
+            ),
+          ),
+          if (s.allowedSites.isNotEmpty)
+            ZtSettingsRow.tile(
+              ListTile(
+                leading: const Icon(Icons.remove_moderator_outlined),
+                title: Text(l.sitesWithoutProtection),
+                subtitle: Text(s.allowedSites.join(', ')),
+                onTap: () => _editList(
+                  context,
+                  s.allowedSites,
+                  l.sitesWithoutProtectionExplain,
+                  l.protect,
+                  (List<String> rest) => save(s.copyWith(allowedSites: rest)),
                 ),
-          onTap: () => push(const ShortcutsPage()),
-        ),
-        SwitchListTile(
-          secondary: const Icon(Icons.trending_up),
-          title: Text(l.showMostVisited),
-          subtitle: Text(l.showMostVisitedSub),
-          value: s.showMostVisited,
-          // Turning it back on also brings back sites removed from the row.
-          onChanged: (bool v) => save(
-            s.copyWith(
-              showMostVisited: v,
-              hiddenTopSites: v ? const <String>[] : null,
+              ),
+            ),
+          if (s.javascriptOff.isNotEmpty)
+            ZtSettingsRow.tile(
+              ListTile(
+                leading: const Icon(Icons.code_off),
+                title: Text(l.javascriptOff),
+                subtitle: Text(s.javascriptOff.join(', ')),
+                onTap: () => _editList(
+                  context,
+                  s.javascriptOff,
+                  l.javascriptOffExplain,
+                  l.turnOn,
+                  (List<String> rest) => save(s.copyWith(javascriptOff: rest)),
+                ),
+              ),
+            ),
+          ZtSettingsRow.tile(
+            ListTile(
+              leading: const Icon(Icons.cookie_outlined),
+              title: Text(l.clearCookies),
+              subtitle: Text(l.clearCookiesSub),
+              onTap: () => _clearSiteData(context, engine),
+            ),
+            keywords: l.kwCookies.split(' '),
+          ),
+          ZtSettingsRow.tile(
+            SwitchListTile(
+              secondary: const Icon(Icons.auto_delete_outlined),
+              title: Text(l.autoClearCookies),
+              subtitle: Text(l.autoClearCookiesSub),
+              value: s.autoClearCookies,
+              onChanged: (bool v) async {
+                await save(s.copyWith(autoClearCookies: v));
+                if (!v) await ref.read(cookieAutoClearProvider).forget();
+              },
+            ),
+            keywords: l.kwCookies.split(' '),
+          ),
+          if (s.autoClearCookies && s.keepSignedIn.isNotEmpty)
+            ZtSettingsRow.tile(
+              ListTile(
+                leading: const Icon(Icons.how_to_reg_outlined),
+                title: Text(l.keptSignedIn),
+                subtitle: Text(s.keepSignedIn.join(', ')),
+                onTap: () => _editList(
+                  context,
+                  s.keepSignedIn,
+                  l.keptSignedInExplain,
+                  l.remove,
+                  (List<String> rest) => save(s.copyWith(keepSignedIn: rest)),
+                ),
+              ),
+            ),
+        ],
+      ),
+      ZtSettingsGroup(
+        id: 'private',
+        icon: Icons.visibility_off_outlined,
+        title: l.privateTabsSection,
+        summary: s.privateLock && lockAvailable
+            ? l.summaryPrivateLocked
+            : l.summaryPrivateNotLocked,
+        rows: <ZtSettingsRow>[
+          ZtSettingsRow.tile(
+            SwitchListTile(
+              secondary: const Icon(Icons.lock_outline),
+              title: Text(l.privateLock),
+              subtitle: Text(
+                lockAvailable ? l.privateLockSub : l.privateLockUnavailable,
+              ),
+              value: s.privateLock && lockAvailable,
+              onChanged: lockAvailable
+                  ? (bool v) => save(s.copyWith(privateLock: v))
+                  : null,
+            ),
+            keywords: l.kwPrivateLock.split(' '),
+          ),
+          ZtSettingsRow.tile(
+            SwitchListTile(
+              secondary: const Icon(Icons.screenshot_monitor_outlined),
+              title: Text(l.privateNoScreenshots),
+              subtitle: Text(l.privateNoScreenshotsSub),
+              value: s.privateNoScreenshots,
+              onChanged: (bool v) => save(s.copyWith(privateNoScreenshots: v)),
             ),
           ),
-        ),
-        _Header(l.privateTabsSection),
-        SwitchListTile(
-          secondary: const Icon(Icons.screenshot_monitor_outlined),
-          title: Text(l.privateNoScreenshots),
-          subtitle: Text(l.privateNoScreenshotsSub),
-          value: s.privateNoScreenshots,
-          onChanged: (bool v) => save(s.copyWith(privateNoScreenshots: v)),
-        ),
-        SwitchListTile(
-          secondary: const Icon(Icons.filter_none),
-          title: Text(l.privateHideRecents),
-          subtitle: Text(l.privateHideRecentsSub),
-          value: s.privateHideRecents,
-          onChanged: (bool v) => save(s.copyWith(privateHideRecents: v)),
-        ),
-        SwitchListTile(
-          secondary: const Icon(Icons.lock_outline),
-          title: Text(l.privateLock),
-          subtitle: Text(
-            lockAvailable ? l.privateLockSub : l.privateLockUnavailable,
-          ),
-          value: s.privateLock && lockAvailable,
-          onChanged: lockAvailable
-              ? (bool v) => save(s.copyWith(privateLock: v))
-              : null,
-        ),
-        _Header(l.pagesSection),
-        ListTile(
-          leading: const Icon(Icons.format_size),
-          title: Text(l.textSize),
-          subtitle: Text('${s.textZoom}%'),
-          onTap: () => _pickTextSize(context, s, save),
-        ),
-        SwitchListTile(
-          secondary: const Icon(Icons.dark_mode_outlined),
-          title: Text(l.darkPages),
-          subtitle: Text(l.darkPagesSub),
-          value: s.darkPages,
-          onChanged: (bool v) => save(s.copyWith(darkPages: v)),
-        ),
-        ListTile(
-          leading: const Icon(Icons.code),
-          title: Text(l.scripts),
-          subtitle: Text(
-            scripts.isEmpty ? l.scriptsSub : l.scriptsCount(scripts.length),
-          ),
-          onTap: () => push(const ScriptsPage()),
-        ),
-        SwitchListTile(
-          secondary: const Icon(Icons.headphones_outlined),
-          title: Text(l.backgroundPlay),
-          subtitle: Text(l.backgroundPlaySub),
-          value: s.backgroundPlay,
-          onChanged: (bool v) => save(s.copyWith(backgroundPlay: v)),
-        ),
-        _Header(l.gesturesSection),
-        SwitchListTile(
-          secondary: const Icon(Icons.swipe_outlined),
-          title: Text(l.swipeTabs),
-          subtitle: Text(l.swipeTabsSub),
-          value: s.swipeTabs,
-          onChanged: (bool v) => save(s.copyWith(swipeTabs: v)),
-        ),
-        SwitchListTile(
-          secondary: const Icon(Icons.swipe_down_outlined),
-          title: Text(l.pullToRefresh),
-          subtitle: Text(l.pullToRefreshSub),
-          value: s.pullToRefresh,
-          onChanged: (bool v) => save(s.copyWith(pullToRefresh: v)),
-        ),
-        _Header(l.downloads),
-        SwitchListTile(
-          secondary: const Icon(Icons.download_outlined),
-          title: Text(l.askBeforeDownload),
-          subtitle: Text(l.askBeforeDownloadSub),
-          value: s.askBeforeDownload,
-          onChanged: (bool v) => save(s.copyWith(askBeforeDownload: v)),
-        ),
-        SwitchListTile(
-          secondary: const Icon(Icons.wifi),
-          title: Text(l.downloadWifiOnly),
-          subtitle: Text(l.downloadWifiOnlySub),
-          value: s.downloadWifiOnly,
-          onChanged: (bool v) => save(s.copyWith(downloadWifiOnly: v)),
-        ),
-        ListTile(
-          leading: const Icon(Icons.stacked_line_chart),
-          title: Text(l.downloadsAtOnce),
-          subtitle: Text(l.downloadsAtOnceValue(s.downloadsAtOnce)),
-          onTap: () => _pickChoice(
-            context,
-            title: l.downloadsAtOnce,
-            current: s.downloadsAtOnce,
-            choices: BrowserSettings.downloadsAtOnceChoices,
-            label: l.downloadsAtOnceValue,
-            onPicked: (int v) => save(s.copyWith(downloadsAtOnce: v)),
-          ),
-        ),
-        ListTile(
-          key: const ValueKey<String>('download-folder'),
-          leading: const Icon(Icons.folder_outlined),
-          title: Text(l.saveDownloadsTo),
-          subtitle: Text(downloadFolder ?? l.phoneDownloadsFolder),
-          onTap: () => _pickDownloadFolder(context, ref, downloadFolder),
-        ),
-        ListTile(
-          leading: const Icon(Icons.auto_delete_outlined),
-          title: Text(l.autoDeleteDownloads),
-          subtitle: Text(l.autoDeleteDownloadsValue(s.autoDeleteDownloadsDays)),
-          onTap: () => _pickChoice(
-            context,
-            title: l.autoDeleteDownloads,
-            explain: l.autoDeleteDownloadsSub,
-            current: s.autoDeleteDownloadsDays,
-            choices: BrowserSettings.autoDeleteDownloadsChoices,
-            label: l.autoDeleteDownloadsValue,
-            onPicked: (int v) => save(s.copyWith(autoDeleteDownloadsDays: v)),
-          ),
-        ),
-        _Header(l.tabsAndHistory),
-        ListTile(
-          leading: const Icon(Icons.tab_unselected),
-          title: Text(l.closeUnusedTabs),
-          subtitle: Text(l.closeTabsLabel(s.closeTabsAfterDays)),
-          onTap: () => _pickCloseTabs(context, ref, s, save),
-        ),
-        ListTile(
-          leading: const Icon(Icons.history),
-          title: Text(l.keepHistory),
-          subtitle: Text(l.historyLabel(s.historyDays)),
-          onTap: () => _pickHistory(context, ref, s, save),
-        ),
-        ListTile(
-          leading: const Icon(Icons.cookie_outlined),
-          title: Text(l.clearCookies),
-          subtitle: Text(l.clearCookiesSub),
-          onTap: () => _clearSiteData(context, engine),
-        ),
-        SwitchListTile(
-          secondary: const Icon(Icons.auto_delete_outlined),
-          title: Text(l.autoClearCookies),
-          subtitle: Text(l.autoClearCookiesSub),
-          value: s.autoClearCookies,
-          onChanged: (bool v) async {
-            await save(s.copyWith(autoClearCookies: v));
-            if (!v) await ref.read(cookieAutoClearProvider).forget();
-          },
-        ),
-        if (s.autoClearCookies && s.keepSignedIn.isNotEmpty)
-          ListTile(
-            leading: const Icon(Icons.how_to_reg_outlined),
-            title: Text(l.keptSignedIn),
-            subtitle: Text(s.keepSignedIn.join(', ')),
-            onTap: () => _editList(
-              context,
-              s.keepSignedIn,
-              l.keptSignedInExplain,
-              l.remove,
-              (List<String> rest) => save(s.copyWith(keepSignedIn: rest)),
+          ZtSettingsRow.tile(
+            SwitchListTile(
+              secondary: const Icon(Icons.filter_none),
+              title: Text(l.privateHideRecents),
+              subtitle: Text(l.privateHideRecentsSub),
+              value: s.privateHideRecents,
+              onChanged: (bool v) => save(s.copyWith(privateHideRecents: v)),
             ),
           ),
-        ListTile(
-          leading: const Icon(Icons.gpp_good_outlined),
-          title: Text(l.alwaysOn),
-          subtitle: Text(l.alwaysOnSub),
-        ),
-        ListTile(
-          leading: const Icon(Icons.info_outline),
-          title: Text(l.credits),
-          subtitle: Text(l.creditsSub),
-        ),
-      ],
-    );
+        ],
+      ),
+      ZtSettingsGroup(
+        id: 'pages',
+        icon: Icons.article_outlined,
+        title: l.pagesSection,
+        summary: l.summaryTextSize(s.textZoom),
+        rows: <ZtSettingsRow>[
+          ZtSettingsRow.tile(
+            ListTile(
+              leading: const Icon(Icons.format_size),
+              title: Text(l.textSize),
+              subtitle: Text('${s.textZoom}%'),
+              onTap: () => _pickTextSize(context, s, save),
+            ),
+            keywords: l.kwTextSize.split(' '),
+          ),
+          ZtSettingsRow.tile(
+            SwitchListTile(
+              secondary: const Icon(Icons.dark_mode_outlined),
+              title: Text(l.darkPages),
+              subtitle: Text(l.darkPagesSub),
+              value: s.darkPages,
+              onChanged: (bool v) => save(s.copyWith(darkPages: v)),
+            ),
+            keywords: l.kwDarkPages.split(' '),
+          ),
+          ZtSettingsRow.tile(
+            ListTile(
+              leading: const Icon(Icons.translate),
+              title: Text(l.translationLanguages),
+              subtitle: Text(l.translationLanguagesSub),
+              onTap: () => push(const TranslationLanguagesPage()),
+            ),
+          ),
+          ZtSettingsRow.tile(
+            ListTile(
+              leading: const Icon(Icons.code),
+              title: Text(l.scripts),
+              subtitle: Text(
+                scripts.isEmpty ? l.scriptsSub : l.scriptsCount(scripts.length),
+              ),
+              onTap: () => push(const ScriptsPage()),
+            ),
+          ),
+          ZtSettingsRow.tile(
+            SwitchListTile(
+              secondary: const Icon(Icons.headphones_outlined),
+              title: Text(l.backgroundPlay),
+              subtitle: Text(l.backgroundPlaySub),
+              value: s.backgroundPlay,
+              onChanged: (bool v) => save(s.copyWith(backgroundPlay: v)),
+            ),
+          ),
+        ],
+      ),
+      ZtSettingsGroup(
+        id: 'start',
+        icon: Icons.home_outlined,
+        title: l.groupStartAndGestures,
+        summary: l.summaryShortcuts(s.shortcuts.length),
+        rows: <ZtSettingsRow>[
+          ZtSettingsRow.tile(
+            ListTile(
+              leading: const Icon(Icons.push_pin_outlined),
+              title: Text(l.shortcuts),
+              subtitle: s.shortcuts.isEmpty
+                  ? null
+                  : Text(
+                      <String>[
+                        for (final Shortcut sc in s.shortcuts.take(4)) sc.title,
+                      ].join(', '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+              onTap: () => push(const ShortcutsPage()),
+            ),
+          ),
+          ZtSettingsRow.tile(
+            SwitchListTile(
+              secondary: const Icon(Icons.trending_up),
+              title: Text(l.showMostVisited),
+              subtitle: Text(l.showMostVisitedSub),
+              value: s.showMostVisited,
+              // Turning it back on also brings back sites removed from the row.
+              onChanged: (bool v) => save(
+                s.copyWith(
+                  showMostVisited: v,
+                  hiddenTopSites: v ? const <String>[] : null,
+                ),
+              ),
+            ),
+          ),
+          ZtSettingsRow.header(l.gesturesSection),
+          ZtSettingsRow.tile(
+            SwitchListTile(
+              secondary: const Icon(Icons.swipe_outlined),
+              title: Text(l.swipeTabs),
+              subtitle: Text(l.swipeTabsSub),
+              value: s.swipeTabs,
+              onChanged: (bool v) => save(s.copyWith(swipeTabs: v)),
+            ),
+          ),
+          ZtSettingsRow.tile(
+            SwitchListTile(
+              secondary: const Icon(Icons.swipe_down_outlined),
+              title: Text(l.pullToRefresh),
+              subtitle: Text(l.pullToRefreshSub),
+              value: s.pullToRefresh,
+              onChanged: (bool v) => save(s.copyWith(pullToRefresh: v)),
+            ),
+          ),
+        ],
+      ),
+      ZtSettingsGroup(
+        id: 'downloads',
+        icon: Icons.download_outlined,
+        title: l.downloads,
+        summary: <String>[
+          if (s.askBeforeDownload) l.summaryAskFirst,
+          if (s.downloadWifiOnly) l.summaryWifiOnly,
+          if (!s.askBeforeDownload && !s.downloadWifiOnly)
+            l.downloadsAtOnceValue(s.downloadsAtOnce),
+        ].join(' · '),
+        rows: <ZtSettingsRow>[
+          ZtSettingsRow.tile(
+            SwitchListTile(
+              secondary: const Icon(Icons.download_outlined),
+              title: Text(l.askBeforeDownload),
+              subtitle: Text(l.askBeforeDownloadSub),
+              value: s.askBeforeDownload,
+              onChanged: (bool v) => save(s.copyWith(askBeforeDownload: v)),
+            ),
+          ),
+          ZtSettingsRow.tile(
+            SwitchListTile(
+              secondary: const Icon(Icons.wifi),
+              title: Text(l.downloadWifiOnly),
+              subtitle: Text(l.downloadWifiOnlySub),
+              value: s.downloadWifiOnly,
+              onChanged: (bool v) => save(s.copyWith(downloadWifiOnly: v)),
+            ),
+          ),
+          ZtSettingsRow.tile(
+            ListTile(
+              leading: const Icon(Icons.stacked_line_chart),
+              title: Text(l.downloadsAtOnce),
+              subtitle: Text(l.downloadsAtOnceValue(s.downloadsAtOnce)),
+              onTap: () => _pickChoice(
+                context,
+                title: l.downloadsAtOnce,
+                current: s.downloadsAtOnce,
+                choices: BrowserSettings.downloadsAtOnceChoices,
+                label: l.downloadsAtOnceValue,
+                onPicked: (int v) => save(s.copyWith(downloadsAtOnce: v)),
+              ),
+            ),
+          ),
+          ZtSettingsRow.tile(
+            ListTile(
+              key: const ValueKey<String>('download-folder'),
+              leading: const Icon(Icons.folder_outlined),
+              title: Text(l.saveDownloadsTo),
+              subtitle: Text(downloadFolder ?? l.phoneDownloadsFolder),
+              onTap: () => _pickDownloadFolder(context, ref, downloadFolder),
+            ),
+          ),
+          ZtSettingsRow.tile(
+            ListTile(
+              leading: const Icon(Icons.auto_delete_outlined),
+              title: Text(l.autoDeleteDownloads),
+              subtitle: Text(
+                l.autoDeleteDownloadsValue(s.autoDeleteDownloadsDays),
+              ),
+              onTap: () => _pickChoice(
+                context,
+                title: l.autoDeleteDownloads,
+                explain: l.autoDeleteDownloadsSub,
+                current: s.autoDeleteDownloadsDays,
+                choices: BrowserSettings.autoDeleteDownloadsChoices,
+                label: l.autoDeleteDownloadsValue,
+                onPicked: (int v) =>
+                    save(s.copyWith(autoDeleteDownloadsDays: v)),
+              ),
+            ),
+          ),
+        ],
+      ),
+      ZtSettingsGroup(
+        id: 'tabs',
+        icon: Icons.tab_outlined,
+        title: l.tabsAndHistory,
+        summary: l.closeTabsLabel(s.closeTabsAfterDays),
+        rows: <ZtSettingsRow>[
+          ZtSettingsRow.tile(
+            ListTile(
+              leading: const Icon(Icons.tab_unselected),
+              title: Text(l.closeUnusedTabs),
+              subtitle: Text(l.closeTabsLabel(s.closeTabsAfterDays)),
+              onTap: () => _pickCloseTabs(context, ref, s, save),
+            ),
+          ),
+          ZtSettingsRow.tile(
+            ListTile(
+              leading: const Icon(Icons.history),
+              title: Text(l.keepHistory),
+              subtitle: Text(l.historyLabel(s.historyDays)),
+              onTap: () => _pickHistory(context, ref, s, save),
+            ),
+            keywords: l.kwHistory.split(' '),
+          ),
+        ],
+      ),
+    ];
   }
 
   /// Suggestions send what is typed to the search engine: say so before
@@ -1006,21 +1184,4 @@ class _EngineDialogState extends State<_EngineDialog> {
       ],
     );
   }
-}
-
-class _Header extends StatelessWidget {
-  const _Header(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
-    child: Text(
-      text,
-      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-        color: Theme.of(context).colorScheme.primary,
-      ),
-    ),
-  );
 }

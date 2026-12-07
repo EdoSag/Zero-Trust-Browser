@@ -4284,6 +4284,138 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'ZT Assist could not answer. Try again.'**
   String get assistFailed;
+
+  /// No description provided for @groupGeneral.
+  ///
+  /// In en, this message translates to:
+  /// **'General'**
+  String get groupGeneral;
+
+  /// No description provided for @groupBlocking.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocking and protection'**
+  String get groupBlocking;
+
+  /// No description provided for @groupSites.
+  ///
+  /// In en, this message translates to:
+  /// **'Sites'**
+  String get groupSites;
+
+  /// No description provided for @groupStartAndGestures.
+  ///
+  /// In en, this message translates to:
+  /// **'Start page and gestures'**
+  String get groupStartAndGestures;
+
+  /// No description provided for @groupAdvanced.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced'**
+  String get groupAdvanced;
+
+  /// No description provided for @summaryBlockingOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Trackers and ads blocked'**
+  String get summaryBlockingOn;
+
+  /// No description provided for @summaryBlockingOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Tracker blocking is off'**
+  String get summaryBlockingOff;
+
+  /// No description provided for @summaryPrivateLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Locked when you leave the app'**
+  String get summaryPrivateLocked;
+
+  /// No description provided for @summaryPrivateNotLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Not locked'**
+  String get summaryPrivateNotLocked;
+
+  /// No description provided for @summaryAskFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask first'**
+  String get summaryAskFirst;
+
+  /// No description provided for @summaryWifiOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Wi-Fi only'**
+  String get summaryWifiOnly;
+
+  /// No description provided for @kwTrackers.
+  ///
+  /// In en, this message translates to:
+  /// **'ads adblock ad blocker tracking cookie banner'**
+  String get kwTrackers;
+
+  /// No description provided for @kwDarkPages.
+  ///
+  /// In en, this message translates to:
+  /// **'dark night mode'**
+  String get kwDarkPages;
+
+  /// No description provided for @kwCookies.
+  ///
+  /// In en, this message translates to:
+  /// **'cookies site data sign out logout'**
+  String get kwCookies;
+
+  /// No description provided for @kwHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'history browsing delete clear'**
+  String get kwHistory;
+
+  /// No description provided for @kwPrivateLock.
+  ///
+  /// In en, this message translates to:
+  /// **'fingerprint face passcode biometric incognito'**
+  String get kwPrivateLock;
+
+  /// No description provided for @kwSearchEngine.
+  ///
+  /// In en, this message translates to:
+  /// **'google duckduckgo bing default search'**
+  String get kwSearchEngine;
+
+  /// No description provided for @kwDns.
+  ///
+  /// In en, this message translates to:
+  /// **'dns doh private dns'**
+  String get kwDns;
+
+  /// No description provided for @kwTextSize.
+  ///
+  /// In en, this message translates to:
+  /// **'zoom font bigger smaller'**
+  String get kwTextSize;
+
+  /// No description provided for @kwPasswords.
+  ///
+  /// In en, this message translates to:
+  /// **'password autofill proton bitwarden'**
+  String get kwPasswords;
+
+  /// No description provided for @summaryTextSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Text size {percent}%'**
+  String summaryTextSize(int percent);
+
+  /// No description provided for @summaryShortcuts.
+  ///
+  /// In en, this message translates to:
+  /// **'Shortcuts: {count}'**
+  String summaryShortcuts(int count);
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {
