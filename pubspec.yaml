@@ -1,7 +1,7 @@
 name: zerotrust_browser
 description: "Zero-Trust Browser: a private web browser that blocks trackers, with bookmarks and history end-to-end encrypted in your Zero-Trust account."
 publish_to: none
-version: 0.10.0+31
+version: 0.11.0+32
 
 environment:
   sdk: ^3.9.0
@@ -24,7 +24,7 @@ dependencies:
     git:
       url: https://github.com/EdoSag/Zero-Trust-Core.git
       path: packages/zero_trust_core
-      ref: c1aafc081be6947a727c91726ad5e03f25193e30  # v1.3.0
+      ref: d41d85e4d21ed0e013c77c58bbd80b1121918e4b  # Core Dev after PR 120 (grouped settings).
   # "Ask ZT Assist" about a page: the AI runs in ZT Assist on the same
   # phone. Independent of zero_trust_core, so it may be newer.
   zt_assist:
