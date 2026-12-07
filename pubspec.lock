@@ -1038,8 +1038,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/zero_trust_core"
-      ref: da3e51b38857d8376eb719230755ae8e1866b0d8
-      resolved-ref: da3e51b38857d8376eb719230755ae8e1866b0d8
+      ref: "5b107097254d6da7976e13b42d8a75243db0494f"
+      resolved-ref: "5b107097254d6da7976e13b42d8a75243db0494f"
       url: "https://github.com/EdoSag/Zero-Trust-Core.git"
     source: git
     version: "1.3.0"
@@ -1056,8 +1056,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/zt_crypto"
-      ref: da3e51b38857d8376eb719230755ae8e1866b0d8
-      resolved-ref: da3e51b38857d8376eb719230755ae8e1866b0d8
+      ref: "5b107097254d6da7976e13b42d8a75243db0494f"
+      resolved-ref: "5b107097254d6da7976e13b42d8a75243db0494f"
       url: "https://github.com/EdoSag/Zero-Trust-Core.git"
     source: git
     version: "0.3.2"
