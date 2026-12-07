@@ -167,6 +167,7 @@ class _BrowserHomeState extends ConsumerState<BrowserHome>
       }
     }
     if (state != AppLifecycleState.resumed) return;
+    _askPrivateUnlock();
     // ZT Authenticator may have been installed or removed meanwhile.
     ref.invalidate(authenticatorInstalledProvider);
     ref.invalidate(walletInstalledProvider);
@@ -190,6 +191,21 @@ class _BrowserHomeState extends ConsumerState<BrowserHome>
     _addressFocus.dispose();
     _findText.dispose();
     super.dispose();
+  }
+
+  /// Back in the app with a locked private tab in front: asks for the
+  /// phone's lock straight away, once (B29). After the first frame, so a
+  /// whole-app lock that closes the private tabs comes first.
+  void _askPrivateUnlock() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
+      if (ref.read(vaultControllerProvider) is! VaultUnlocked) return;
+      if (!(ref.read(tabsProvider).current?.private ?? false)) return;
+      final PrivateLock lock = ref.read(privateLockProvider.notifier);
+      if (!lock.takeAskOnReturn()) return;
+      lock.unlock(l.privateUnlockReason).ignore();
+    });
   }
 
   TabsController get _tabs => ref.read(tabsProvider.notifier);
