@@ -2474,6 +2474,39 @@ class AppL10nEn extends AppL10n {
   String get fillCodeUnavailable => 'Fill code doesn\'t work here';
 
   @override
+  String get fillCard => 'Fill card';
+
+  @override
+  String get fillCardSub => 'From ZT Wallet';
+
+  @override
+  String get fillCardAsked => 'This page asks for a payment card';
+
+  @override
+  String get fillCardFilled =>
+      'Card filled in. Check the details before you pay.';
+
+  @override
+  String get fillCardMissing => 'Install ZT Wallet to fill cards';
+
+  @override
+  String get fillCardInvalid => 'ZT Wallet didn\'t send a valid card number';
+
+  @override
+  String get fillCardMoved => 'The page changed, so the card wasn\'t filled in';
+
+  @override
+  String get fillCardNoField =>
+      'Couldn\'t find the card fields. Some shops ask for the card in a separate secure box: tap the card number there and use ZT Keyboard\'s card button.';
+
+  @override
+  String get fillCardInsecure =>
+      'Cards are only filled on secure (https) pages';
+
+  @override
+  String get fillCardUnavailable => 'Fill card doesn\'t work here';
+
+  @override
   String get assistAsk => 'Ask ZT Assist';
 
   @override
@@ -2537,4 +2570,74 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get assistFailed => 'ZT Assist could not answer. Try again.';
+
+  @override
+  String get groupGeneral => 'General';
+
+  @override
+  String get groupBlocking => 'Blocking and protection';
+
+  @override
+  String get groupSites => 'Sites';
+
+  @override
+  String get groupStartAndGestures => 'Start page and gestures';
+
+  @override
+  String get groupAdvanced => 'Advanced';
+
+  @override
+  String get summaryBlockingOn => 'Trackers and ads blocked';
+
+  @override
+  String get summaryBlockingOff => 'Tracker blocking is off';
+
+  @override
+  String get summaryPrivateLocked => 'Locked when you leave the app';
+
+  @override
+  String get summaryPrivateNotLocked => 'Not locked';
+
+  @override
+  String get summaryAskFirst => 'Ask first';
+
+  @override
+  String get summaryWifiOnly => 'Wi-Fi only';
+
+  @override
+  String get kwTrackers => 'ads adblock ad blocker tracking cookie banner';
+
+  @override
+  String get kwDarkPages => 'dark night mode';
+
+  @override
+  String get kwCookies => 'cookies site data sign out logout';
+
+  @override
+  String get kwHistory => 'history browsing delete clear';
+
+  @override
+  String get kwPrivateLock => 'fingerprint face passcode biometric incognito';
+
+  @override
+  String get kwSearchEngine => 'google duckduckgo bing default search';
+
+  @override
+  String get kwDns => 'dns doh private dns';
+
+  @override
+  String get kwTextSize => 'zoom font bigger smaller';
+
+  @override
+  String get kwPasswords => 'password autofill proton bitwarden';
+
+  @override
+  String summaryTextSize(int percent) {
+    return 'Text size $percent%';
+  }
+
+  @override
+  String summaryShortcuts(int count) {
+    return 'Shortcuts: $count';
+  }
 }

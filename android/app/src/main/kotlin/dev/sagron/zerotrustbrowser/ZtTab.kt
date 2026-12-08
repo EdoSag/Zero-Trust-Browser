@@ -153,6 +153,9 @@ class ZtTab(
     /** The page has a one-time code field (Fill code from ZT Authenticator). */
     private var codeField = false
 
+    /** The page has payment card fields (Fill card from ZT Wallet). */
+    private var cardField = false
+
     /** The page tells when a code field shows up; else it's checked once loaded. */
     private val codeListener =
         WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER) &&
@@ -199,6 +202,7 @@ class ZtTab(
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, false)
         listenForMedia()
         listenForCodeFields()
+        listenForCardFields()
         listenForUserScripts()
         refreshScripts()
         webView.webViewClient = Client()
@@ -515,6 +519,54 @@ class ZtTab(
         webView.evaluateJavascript(PageScripts.fillCode(code)) { done(it == "true") }
     }
 
+    // ---- Fill card (payment card details from ZT Wallet) -------------------
+
+    /** The top frame of an https page says when it has card fields ([PageScripts.CARD_FIELDS]). */
+    private fun listenForCardFields() {
+        if (!codeListener) return
+        WebViewCompat.addWebMessageListener(webView, "ztCard", setOf("*")) { _, message, origin, isMainFrame, _ ->
+            // The script only runs on https pages; a message from the page
+            // that was showing before is ignored.
+            if (!isMainFrame || origin.scheme != "https" || origin.host?.lowercase() != currentHost) {
+                return@addWebMessageListener
+            }
+            val now = message.data == "1"
+            if (now != cardField) {
+                cardField = now
+                queueState()
+            }
+        }
+        WebViewCompat.addDocumentStartJavaScript(webView, PageScripts.CARD_FIELDS, setOf("*"))
+    }
+
+    /** Without the listener: looks for card fields once the page loaded. */
+    private fun checkCardField(view: WebView, url: String) {
+        if (inReader || !view.settings.javaScriptEnabled || !url.startsWith("https://")) return
+        view.evaluateJavascript(PageScripts.HAS_CARD_FIELD) { result ->
+            val now = result == "true"
+            if (now != cardField && view.url == url) {
+                cardField = now
+                queueState()
+            }
+        }
+    }
+
+    /** Whether the page now showing came over https without a certificate error. */
+    val secureNow: Boolean get() = webView.url?.startsWith("https://") == true && !sslError
+
+    /**
+     * Types [card] into the page's card fields. Only into the top frame of
+     * an https page on [forHost], the site the card was picked for; false
+     * when the tab moved on, the page isn't safe, or there is no field.
+     */
+    fun fillCard(card: Map<String, String>, forHost: String, done: (Boolean) -> Unit) {
+        if (inReader || !webView.settings.javaScriptEnabled || currentHost != forHost || !secureNow) {
+            done(false)
+            return
+        }
+        webView.evaluateJavascript(PageScripts.fillCard(card)) { done(it == "true") }
+    }
+
     /** Pauses or plays again the media that played last ("pause", "play"). */
     fun mediaControl(command: String) {
         try {
@@ -758,7 +810,38 @@ class ZtTab(
         }
     }
 
+    /**
+     * While a video is full screen, Chromium draws the page through the
+     * full-screen view and this WebView only paints its background. When
+     * the video leaves full screen the page comes back to this WebView,
+     * but inside Flutter's platform view it could stay blank (dark) until
+     * a reload. Taking the WebView out of its place and putting it back
+     * makes Chromium set its drawing up again, the way showing a tab does;
+     * the later redraws cover the moment the system bars come back and the
+     * page changes size.
+     */
+    private fun restorePageAfterFullscreen() {
+        main.post {
+            if (pageGone) return@post
+            view.reseatPage()
+            redrawPage()
+        }
+        for (delay in longArrayOf(150, 500)) {
+            main.postDelayed({ if (!pageGone) redrawPage() }, delay)
+        }
+    }
+
+    private fun redrawPage() {
+        webView.invalidate()
+        view.invalidate()
+        (view.parent as? View)?.invalidate()
+    }
+
+    /** Set by [destroy]: nothing may touch the WebView after it. */
+    private var pageGone = false
+
     fun destroy() {
+        pageGone = true
         if (mediaFrame != null) host.mediaChanged(this, false, null)
         mediaPlaying = false
         mediaFrame = null
@@ -815,6 +898,7 @@ class ZtTab(
                 "identity" to (applied?.id ?: Identity.DEFAULT),
                 "readerable" to readerable,
                 "codeField" to (codeField && !inReader),
+                "cardField" to (cardField && !inReader && url != null && url.startsWith("https://") && !sslError),
                 "reader" to inReader,
                 "javascript" to webView.settings.javaScriptEnabled,
                 "translatedFrom" to translatedFrom,
@@ -993,6 +1077,7 @@ class ZtTab(
             loading = true
             readerable = false
             codeField = false
+            cardField = false
             inReader = readerPending
             readerPending = false
             // Back, forward and reload skip shouldOverrideUrlLoading: catch
@@ -1017,7 +1102,10 @@ class ZtTab(
             cleaned.clear()
             sendState()
             checkReaderable(view, url)
-            if (!codeListener) checkCodeField(view, url)
+            if (!codeListener) {
+                checkCodeField(view, url)
+                checkCardField(view, url)
+            }
             // Translating this site in this tab: the next page is too.
             val keep = keepTranslating
             val engine = translator
@@ -1146,7 +1234,10 @@ class ZtTab(
             host.showFullscreen(view) { callback.onCustomViewHidden() }
         }
 
-        override fun onHideCustomView() = host.hideFullscreen()
+        override fun onHideCustomView() {
+            host.hideFullscreen()
+            restorePageAfterFullscreen()
+        }
 
         /** Camera and microphone: asked per site; anything else refused. */
         override fun onPermissionRequest(request: PermissionRequest) {

@@ -753,6 +753,18 @@ class BrowserEngine {
     await _call<String>('fillCode', <String, Object?>{'tabId': tabId}),
   );
 
+  /// Whether ZT Wallet (signed like the other Zero-Trust apps) is on this
+  /// phone and can hand over payment cards. False off Android.
+  Future<bool> walletInstalled() async =>
+      await _call<bool>('walletInstalled') ?? false;
+
+  /// "Fill card": opens ZT Wallet to pick a payment card for the https
+  /// page in [tabId]; its details go straight into the page's card fields.
+  /// The card itself never comes back here.
+  Future<FillCardResult> fillCard(String tabId) async => FillCardResult.parse(
+    await _call<String>('fillCard', <String, Object?>{'tabId': tabId}),
+  );
+
   /// The text selected on the page, or null.
   Future<String?> selection(String tabId) async {
     final String? raw = await _call<String>('selection', <String, Object?>{
@@ -1010,12 +1022,55 @@ enum FillCodeResult {
   };
 }
 
+/// How "Fill card" went.
+enum FillCardResult {
+  filled,
+
+  /// ZT Wallet isn't on this phone.
+  missing,
+
+  /// Closed without picking a card.
+  canceled,
+
+  /// What came back doesn't look like a card number.
+  invalid,
+
+  /// The tab went to another site while the card was picked.
+  moved,
+
+  /// The page has no card fields (any more).
+  noField,
+
+  /// The page isn't on a safe https connection: cards aren't filled there.
+  insecure,
+
+  /// Not possible here (no page, or not on Android).
+  unavailable;
+
+  static FillCardResult parse(Object? v) => switch (v) {
+    'filled' => filled,
+    'missing' => missing,
+    'canceled' => canceled,
+    'invalid' => invalid,
+    'moved' => moved,
+    'noField' => noField,
+    'insecure' => insecure,
+    _ => unavailable,
+  };
+}
+
 final browserEngineProvider = Provider<BrowserEngine>((ref) => BrowserEngine());
 
 /// Whether ZT Authenticator is installed. Read again when the app comes
 /// back to the front (it may have been installed meanwhile).
 final authenticatorInstalledProvider = FutureProvider<bool>(
   (ref) => ref.read(browserEngineProvider).authenticatorInstalled(),
+);
+
+/// Whether ZT Wallet is installed. Read again when the app comes back to
+/// the front (it may have been installed meanwhile).
+final walletInstalledProvider = FutureProvider<bool>(
+  (ref) => ref.read(browserEngineProvider).walletInstalled(),
 );
 
 /// A download that finished, for a message on the browser screen.

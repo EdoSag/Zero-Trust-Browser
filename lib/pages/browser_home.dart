@@ -36,6 +36,7 @@ import 'package:zerotrust_browser/pages/privacy_report_page.dart';
 import 'package:zerotrust_browser/pages/reading_list_page.dart';
 import 'package:zerotrust_browser/pages/scripts_page.dart';
 import 'package:zerotrust_browser/pages/send_tab_sheet.dart';
+import 'package:zerotrust_browser/pages/fill_card_bar.dart';
 import 'package:zerotrust_browser/pages/fill_code_bar.dart';
 import 'package:zerotrust_browser/pages/page_assist_sheet.dart';
 import 'package:zerotrust_browser/pages/translate_sheet.dart';
@@ -52,6 +53,7 @@ import 'package:zerotrust_browser/widgets/tab_swipe.dart';
 import 'package:zt_assist/zt_assist.dart';
 
 /// The browser once unlocked: address bar, the current tab, toolbar.
+
 class BrowserHome extends ConsumerStatefulWidget {
   const BrowserHome({super.key});
 
@@ -76,6 +78,9 @@ class _BrowserHomeState extends ConsumerState<BrowserHome>
 
   /// The page ("tab id url") whose Fill code bar was closed.
   String? _codeBarClosed;
+
+  /// The page ("tab id url") whose Fill card bar was closed.
+  String? _cardBarClosed;
   bool _finding = false;
   String _findResult = '';
   bool _pruned = false;
@@ -163,8 +168,10 @@ class _BrowserHomeState extends ConsumerState<BrowserHome>
       }
     }
     if (state != AppLifecycleState.resumed) return;
+    _askPrivateUnlock();
     // ZT Authenticator may have been installed or removed meanwhile.
     ref.invalidate(authenticatorInstalledProvider);
+    ref.invalidate(walletInstalledProvider);
     final int? days = _settings.closeTabsAfterDays;
     if (days != null) _tabs.closeUnused(days).ignore();
     ref.read(blocklistUpdaterProvider).checkIfDue().ignore();
@@ -185,6 +192,21 @@ class _BrowserHomeState extends ConsumerState<BrowserHome>
     _addressFocus.dispose();
     _findText.dispose();
     super.dispose();
+  }
+
+  /// Back in the app with a locked private tab in front: asks for the
+  /// phone's lock straight away, once (B29). After the first frame, so a
+  /// whole-app lock that closes the private tabs comes first.
+  void _askPrivateUnlock() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
+      if (ref.read(vaultControllerProvider) is! VaultUnlocked) return;
+      if (!(ref.read(tabsProvider).current?.private ?? false)) return;
+      final PrivateLock lock = ref.read(privateLockProvider.notifier);
+      if (!lock.takeAskOnReturn()) return;
+      lock.unlock(l.privateUnlockReason).ignore();
+    });
   }
 
   TabsController get _tabs => ref.read(tabsProvider.notifier);
@@ -786,6 +808,16 @@ class _BrowserHomeState extends ConsumerState<BrowserHome>
     }
   }
 
+  /// Whether ZT Wallet is on the phone, checked again each time.
+  Future<bool> _wallet() async {
+    ref.invalidate(walletInstalledProvider);
+    try {
+      return await ref.read(walletInstalledProvider.future);
+    } on Object {
+      return false;
+    }
+  }
+
   Future<void> _toApp(
     String package,
     String action, {
@@ -1211,6 +1243,7 @@ class _BrowserHomeState extends ConsumerState<BrowserHome>
     final bool pinned = onPage && _settings.isPinned(tab.url!);
     final Set<String> apps = onPage ? await _ztApps() : const <String>{};
     final bool authenticator = onPage && await _authenticator();
+    final bool wallet = onPage && tab.secure && await _wallet();
     final bool assist = onPage && await _assistHere();
     final List<ScriptCommand> commands = onPage
         ? await _engine.scriptCommands(tab.id)
@@ -1404,6 +1437,15 @@ class _BrowserHomeState extends ConsumerState<BrowserHome>
                     subtitle: Text(l.fillCodeSub),
                     onTap: () =>
                         run(() => fillCodeFromAuthenticator(context, ref, tab)),
+                  ),
+                if (wallet)
+                  ListTile(
+                    key: const Key('menu_fill_card'),
+                    leading: const Icon(Icons.credit_card),
+                    title: Text(l.fillCard),
+                    subtitle: Text(l.fillCardSub),
+                    onTap: () =>
+                        run(() => fillCardFromWallet(context, ref, tab)),
                   ),
                 if (onPage && !tab.private)
                   ListTile(
@@ -1690,16 +1732,39 @@ class _BrowserHomeState extends ConsumerState<BrowserHome>
                 if (_finding && tab != null) _findBar(tab),
                 if (tab != null && tab.translatedTo != null && !_editing)
                   TranslateBar(tab: tab),
-                if (tab != null &&
-                    tab.codeField &&
-                    !_editing &&
-                    _codeBarClosed != '${tab.id} ${tab.url}' &&
-                    (ref.watch(authenticatorInstalledProvider).value ?? false))
-                  FillCodeBar(
-                    tab: tab,
-                    onClose: () =>
-                        setState(() => _codeBarClosed = '${tab.id} ${tab.url}'),
-                  ),
+                ...switch (tab == null || _editing
+                    ? null
+                    : chooseFillBar(
+                        // A card bar only on a secure page, like the fill.
+                        card:
+                            tab.cardField &&
+                            tab.secure &&
+                            _cardBarClosed != '${tab.id} ${tab.url}' &&
+                            (ref.watch(walletInstalledProvider).value ?? false),
+                        code:
+                            tab.codeField &&
+                            _codeBarClosed != '${tab.id} ${tab.url}' &&
+                            (ref.watch(authenticatorInstalledProvider).value ??
+                                false),
+                      )) {
+                  FillBarKind.card => <Widget>[
+                    FillCardBar(
+                      tab: tab!,
+                      onClose: () => setState(
+                        () => _cardBarClosed = '${tab.id} ${tab.url}',
+                      ),
+                    ),
+                  ],
+                  FillBarKind.code => <Widget>[
+                    FillCodeBar(
+                      tab: tab!,
+                      onClose: () => setState(
+                        () => _codeBarClosed = '${tab.id} ${tab.url}',
+                      ),
+                    ),
+                  ],
+                  null => const <Widget>[],
+                },
                 if (reading.active) ReadAloudBar(state: reading),
                 if (!wide)
                   TabSwipe(

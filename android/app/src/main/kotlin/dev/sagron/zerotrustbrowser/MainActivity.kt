@@ -1,6 +1,7 @@
 package dev.sagron.zerotrustbrowser
 
 import android.Manifest
+import bz.zerotrust.core.ZtScreenGuard
 import android.app.PictureInPictureParams
 import android.app.role.RoleManager
 import android.content.ActivityNotFoundException
@@ -600,6 +601,8 @@ class MainActivity : FlutterFragmentActivity(), ZtTab.TabHost {
                     "blockedHosts" -> result.success(tab?.blockedHosts() ?: emptyMap<String, Int>())
                     "authenticatorInstalled" -> result.success(authenticator() != null)
                     "fillCode" -> fillCode(tab, result)
+                    "walletInstalled" -> result.success(wallet() != null)
+                    "fillCard" -> fillCard(tab, result)
                     "selection" -> {
                         if (tab == null) result.success(null) else tab.selection { result.success(it) }
                     }
@@ -875,6 +878,13 @@ class MainActivity : FlutterFragmentActivity(), ZtTab.TabHost {
                 val asked = codeRequest
                 codeRequest = null
                 codeAnswer(asked, resultCode, data) { result.success(it) }
+            }
+            REQUEST_CARD -> {
+                systemUi(false)
+                val result = waiting.remove(REQUEST_CARD) ?: return
+                val asked = cardRequest
+                cardRequest = null
+                cardAnswer(asked, resultCode, data) { result.success(it) }
             }
             REQUEST_QR -> {
                 systemUi(false)
@@ -1380,6 +1390,87 @@ class MainActivity : FlutterFragmentActivity(), ZtTab.TabHost {
         tab.fillCode(code, asked.second) { filled -> done(if (filled) "filled" else "noField") }
     }
 
+    // ---- Fill card (payment cards from ZT Wallet) ---------------------------
+
+    /** The tab and site a card was asked for, while ZT Wallet is open. */
+    private var cardRequest: Pair<String, String>? = null
+
+    private fun cardIntent(): Intent = Intent(CODE_ACTION).addCategory(CARD_CATEGORY)
+
+    /**
+     * ZT Wallet, only when it is a Zero-Trust app (signed with this app's
+     * key, as ZT Wallet checks the other way round): nothing else that
+     * claims the action is ever asked for a card.
+     */
+    private fun wallet(): String? {
+        @Suppress("DEPRECATION")
+        val found = packageManager.queryIntentActivities(cardIntent(), 0)
+        return found.map { it.activityInfo.packageName }.distinct().firstOrNull { pkg ->
+            pkg != packageName && try {
+                packageManager.checkSignatures(packageName, pkg) == PackageManager.SIGNATURE_MATCH
+            } catch (e: Exception) {
+                false
+            }
+        }
+    }
+
+    /**
+     * Opens ZT Wallet to pick a payment card for the https page in [tab].
+     * The card goes straight into the page and never to the Dart side.
+     */
+    private fun fillCard(tab: ZtTab?, result: MethodChannel.Result) {
+        val host = tab?.currentHost
+        if (tab == null || host.isNullOrEmpty()) {
+            result.success("unavailable")
+            return
+        }
+        if (!tab.secureNow) {
+            result.success("insecure")
+            return
+        }
+        val app = wallet()
+        if (app == null) {
+            result.success("missing")
+            return
+        }
+        waiting.remove(REQUEST_CARD)?.success("canceled")
+        val intent = cardIntent()
+            .setPackage(app)
+            .putExtra(EXTRA_CARD_FIELD, "all")
+            .putExtra(EXTRA_FOR_PACKAGE, packageName)
+            .putExtra(EXTRA_FOR_DOMAIN, host)
+        try {
+            waiting[REQUEST_CARD] = result
+            cardRequest = tab.id to host
+            @Suppress("DEPRECATION")
+            startActivityForResult(intent, REQUEST_CARD)
+            systemUi(true)
+        } catch (e: ActivityNotFoundException) {
+            waiting.remove(REQUEST_CARD)
+            cardRequest = null
+            result.success("missing")
+        }
+    }
+
+    /** What came back from ZT Wallet, checked and filled into the page if it can be. */
+    private fun cardAnswer(asked: Pair<String, String>?, resultCode: Int, data: Intent?, done: (String) -> Unit) {
+        if (asked == null || resultCode != RESULT_OK || data == null) {
+            done("canceled")
+            return
+        }
+        val card = cardOf(data)
+        if (card == null) {
+            done("invalid")
+            return
+        }
+        val tab = tabs[asked.first]
+        if (tab == null || tab.currentHost != asked.second) {
+            done("moved")
+            return
+        }
+        tab.fillCard(card, asked.second) { filled -> done(if (filled) "filled" else "noField") }
+    }
+
     private fun voiceIntent(prompt: String?): Intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
         .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_WEB_SEARCH)
         .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
@@ -1535,7 +1626,10 @@ class MainActivity : FlutterFragmentActivity(), ZtTab.TabHost {
         val blank = secure || (hideRecents && Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU)
         if (blank) {
             window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        } else {
+        } else if (!ZtScreenGuard.isOn(this)) {
+            // Leaving a private tab only lifts the flag when the person has
+            // not asked for screenshots to be blocked in the whole app
+            // (Settings > Security > Allow screenshots, off).
             window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(!hideRecents)
@@ -1733,6 +1827,7 @@ class MainActivity : FlutterFragmentActivity(), ZtTab.TabHost {
         private const val REQUEST_FOLDER = 4107
         private const val REQUEST_VAULT_IMPORT = 4108
         private const val REQUEST_CODE = 4109
+        private const val REQUEST_CARD = 4110
 
         /** ZT Authenticator's code picker (its CodePick.kt). */
         private const val CODE_ACTION = "bz.zerotrust.action.PICK_TEXT"
@@ -1741,6 +1836,59 @@ class MainActivity : FlutterFragmentActivity(), ZtTab.TabHost {
         private const val EXTRA_FOR_DOMAIN = "bz.zerotrust.extra.FOR_DOMAIN"
         private const val EXTRA_TEXT = "bz.zerotrust.extra.TEXT"
         private const val EXTRA_VALID_UNTIL = "bz.zerotrust.extra.VALID_UNTIL"
+
+        /** ZT Wallet's card picker (its TextPick.kt). */
+        private const val CARD_CATEGORY = "bz.zerotrust.category.CARD"
+        private const val EXTRA_CARD_FIELD = "bz.zerotrust.extra.CARD_FIELD"
+        private const val EXTRA_CARD = "bz.zerotrust.extra.CARD_"
+
+        private val CARD_NUMBER = Regex("^[0-9]{12,19}$")
+        private val CARD_MONTH = Regex("^(0[1-9]|1[0-2])$")
+        private val CARD_YEAR = Regex("^20[0-9]{2}$")
+        private val CARD_CVV = Regex("^[0-9]{3,4}$")
+
+        /**
+         * The card in ZT Wallet's answer, each detail checked so nothing a
+         * page could run gets in: the number (digits, Luhn-valid) is
+         * needed, the rest is left out when it doesn't look right.
+         */
+        internal fun cardOf(data: Intent): Map<String, String>? {
+            fun get(key: String) = data.getStringExtra(EXTRA_CARD + key)?.trim()
+            val number = get("NUMBER")?.filter { it.isDigit() } ?: return null
+            if (!CARD_NUMBER.matches(number) || !luhn(number)) return null
+            val out = linkedMapOf("number" to number)
+            val month = get("EXPIRY_MONTH")?.padStart(2, '0')
+            val year = get("EXPIRY_YEAR")
+            if (month != null && year != null && CARD_MONTH.matches(month) && CARD_YEAR.matches(year)) {
+                out["month"] = month
+                out["year"] = year
+            }
+            get("NAME")?.let { cardName(it) }?.let { out["name"] = it }
+            get("CVV")?.takeIf { CARD_CVV.matches(it) }?.let { out["csc"] = it }
+            return out
+        }
+
+        /** A cardholder name: letters, spaces and . ' - only, up to 60. */
+        internal fun cardName(raw: String): String? {
+            val name = raw.filter { it.isLetter() || it == ' ' || it == '.' || it == '\'' || it == '-' }
+                .replace(Regex(" +"), " ").trim().take(60)
+            return name.ifEmpty { null }
+        }
+
+        internal fun luhn(number: String): Boolean {
+            var sum = 0
+            var double = false
+            for (i in number.indices.reversed()) {
+                var d = number[i] - '0'
+                if (double) {
+                    d *= 2
+                    if (d > 9) d -= 9
+                }
+                sum += d
+                double = !double
+            }
+            return sum % 10 == 0
+        }
 
         /** A one-time code: 4 to 12 letters or digits, nothing a page could run. */
         private val CODE_PATTERN = Regex("^[A-Za-z0-9]{4,12}$")

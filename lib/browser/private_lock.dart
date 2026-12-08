@@ -8,6 +8,7 @@ import 'package:zero_trust_core/zero_trust_core.dart';
 class PrivateLock extends Notifier<bool> {
   final LocalAuthentication _auth = LocalAuthentication();
   bool _asking = false;
+  bool _askOnReturn = false;
 
   /// True while private tabs are locked.
   @override
@@ -19,10 +20,23 @@ class PrivateLock extends Notifier<bool> {
     // background: that must not lock again what it is unlocking.
     if (_asking) return;
     state = true;
+    _askOnReturn = true;
+  }
+
+  /// Whether to ask for the phone's lock by itself now that the person is
+  /// back: true once after each [lock], so closing the prompt leaves the
+  /// Unlock button and never brings the prompt up again in a loop.
+  bool takeAskOnReturn() {
+    final bool ask = _askOnReturn && state;
+    _askOnReturn = false;
+    return ask;
   }
 
   /// No private tabs any more (all closed): nothing to keep locked.
-  void reset() => state = false;
+  void reset() {
+    _askOnReturn = false;
+    state = false;
+  }
 
   /// Whether this phone has a screen lock or biometrics to ask for.
   Future<bool> available() async {

@@ -2457,6 +2457,37 @@ class AppL10nHe extends AppL10n {
   String get fillCodeUnavailable => 'מילוי קוד לא זמין כאן';
 
   @override
+  String get fillCard => 'מילוי כרטיס';
+
+  @override
+  String get fillCardSub => 'מ־ZT Wallet';
+
+  @override
+  String get fillCardAsked => 'הדף מבקש כרטיס תשלום';
+
+  @override
+  String get fillCardFilled => 'הכרטיס מולא. כדאי לבדוק את הפרטים לפני התשלום.';
+
+  @override
+  String get fillCardMissing => 'כדי למלא כרטיסים יש להתקין את ZT Wallet';
+
+  @override
+  String get fillCardInvalid => 'ZT Wallet לא שלח מספר כרטיס תקין';
+
+  @override
+  String get fillCardMoved => 'הדף השתנה, ולכן הכרטיס לא מולא';
+
+  @override
+  String get fillCardNoField =>
+      'לא נמצאו שדות הכרטיס. יש חנויות שמבקשות את הכרטיס בתיבה מאובטחת נפרדת: אפשר להקיש על מספר הכרטיס שם ולהשתמש בכפתור הכרטיס של ZT Keyboard.';
+
+  @override
+  String get fillCardInsecure => 'כרטיסים ממולאים רק בדפים מאובטחים (https)';
+
+  @override
+  String get fillCardUnavailable => 'מילוי כרטיס לא זמין כאן';
+
+  @override
   String get assistAsk => 'שאלה ל-ZT Assist';
 
   @override
@@ -2518,4 +2549,74 @@ class AppL10nHe extends AppL10n {
 
   @override
   String get assistFailed => 'ZT Assist לא הצליח לענות. אפשר לנסות שוב.';
+
+  @override
+  String get groupGeneral => 'כללי';
+
+  @override
+  String get groupBlocking => 'חסימה והגנה';
+
+  @override
+  String get groupSites => 'אתרים';
+
+  @override
+  String get groupStartAndGestures => 'דף הפתיחה ומחוות';
+
+  @override
+  String get groupAdvanced => 'מתקדם';
+
+  @override
+  String get summaryBlockingOn => 'עוקבים ופרסומות נחסמים';
+
+  @override
+  String get summaryBlockingOff => 'חסימת העוקבים כבויה';
+
+  @override
+  String get summaryPrivateLocked => 'ננעל כשיוצאים מהאפליקציה';
+
+  @override
+  String get summaryPrivateNotLocked => 'לא נעול';
+
+  @override
+  String get summaryAskFirst => 'לשאול קודם';
+
+  @override
+  String get summaryWifiOnly => 'רק ב-Wi-Fi';
+
+  @override
+  String get kwTrackers => 'פרסומות חוסם פרסומות מעקב עוגיות באנר';
+
+  @override
+  String get kwDarkPages => 'כהה לילה מצב';
+
+  @override
+  String get kwCookies => 'עוגיות קוקיז נתוני אתר התנתקות';
+
+  @override
+  String get kwHistory => 'היסטוריה גלישה מחיקה ניקוי';
+
+  @override
+  String get kwPrivateLock => 'טביעת אצבע פנים קוד ביומטרי גלישה בסתר';
+
+  @override
+  String get kwSearchEngine => 'גוגל דאקדאקגו בינג חיפוש ברירת מחדל';
+
+  @override
+  String get kwDns => 'dns doh dns פרטי';
+
+  @override
+  String get kwTextSize => 'זום גופן הגדלה הקטנה';
+
+  @override
+  String get kwPasswords => 'סיסמה מילוי אוטומטי proton bitwarden';
+
+  @override
+  String summaryTextSize(int percent) {
+    return 'גודל טקסט $percent%';
+  }
+
+  @override
+  String summaryShortcuts(int count) {
+    return 'קיצורי דרך: $count';
+  }
 }

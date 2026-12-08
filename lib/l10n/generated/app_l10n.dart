@@ -4111,6 +4111,66 @@ abstract class AppL10n {
   /// **'Fill code doesn\'t work here'**
   String get fillCodeUnavailable;
 
+  /// Button and menu item: fill a payment card from ZT Wallet into the page
+  ///
+  /// In en, this message translates to:
+  /// **'Fill card'**
+  String get fillCard;
+
+  /// No description provided for @fillCardSub.
+  ///
+  /// In en, this message translates to:
+  /// **'From ZT Wallet'**
+  String get fillCardSub;
+
+  /// Bar above the toolbar when an https page has payment card fields
+  ///
+  /// In en, this message translates to:
+  /// **'This page asks for a payment card'**
+  String get fillCardAsked;
+
+  /// No description provided for @fillCardFilled.
+  ///
+  /// In en, this message translates to:
+  /// **'Card filled in. Check the details before you pay.'**
+  String get fillCardFilled;
+
+  /// No description provided for @fillCardMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Install ZT Wallet to fill cards'**
+  String get fillCardMissing;
+
+  /// No description provided for @fillCardInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'ZT Wallet didn\'t send a valid card number'**
+  String get fillCardInvalid;
+
+  /// No description provided for @fillCardMoved.
+  ///
+  /// In en, this message translates to:
+  /// **'The page changed, so the card wasn\'t filled in'**
+  String get fillCardMoved;
+
+  /// No description provided for @fillCardNoField.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t find the card fields. Some shops ask for the card in a separate secure box: tap the card number there and use ZT Keyboard\'s card button.'**
+  String get fillCardNoField;
+
+  /// No description provided for @fillCardInsecure.
+  ///
+  /// In en, this message translates to:
+  /// **'Cards are only filled on secure (https) pages'**
+  String get fillCardInsecure;
+
+  /// No description provided for @fillCardUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill card doesn\'t work here'**
+  String get fillCardUnavailable;
+
   /// No description provided for @assistAsk.
   ///
   /// In en, this message translates to:
@@ -4224,6 +4284,138 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'ZT Assist could not answer. Try again.'**
   String get assistFailed;
+
+  /// No description provided for @groupGeneral.
+  ///
+  /// In en, this message translates to:
+  /// **'General'**
+  String get groupGeneral;
+
+  /// No description provided for @groupBlocking.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocking and protection'**
+  String get groupBlocking;
+
+  /// No description provided for @groupSites.
+  ///
+  /// In en, this message translates to:
+  /// **'Sites'**
+  String get groupSites;
+
+  /// No description provided for @groupStartAndGestures.
+  ///
+  /// In en, this message translates to:
+  /// **'Start page and gestures'**
+  String get groupStartAndGestures;
+
+  /// No description provided for @groupAdvanced.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced'**
+  String get groupAdvanced;
+
+  /// No description provided for @summaryBlockingOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Trackers and ads blocked'**
+  String get summaryBlockingOn;
+
+  /// No description provided for @summaryBlockingOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Tracker blocking is off'**
+  String get summaryBlockingOff;
+
+  /// No description provided for @summaryPrivateLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Locked when you leave the app'**
+  String get summaryPrivateLocked;
+
+  /// No description provided for @summaryPrivateNotLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Not locked'**
+  String get summaryPrivateNotLocked;
+
+  /// No description provided for @summaryAskFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask first'**
+  String get summaryAskFirst;
+
+  /// No description provided for @summaryWifiOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Wi-Fi only'**
+  String get summaryWifiOnly;
+
+  /// No description provided for @kwTrackers.
+  ///
+  /// In en, this message translates to:
+  /// **'ads adblock ad blocker tracking cookie banner'**
+  String get kwTrackers;
+
+  /// No description provided for @kwDarkPages.
+  ///
+  /// In en, this message translates to:
+  /// **'dark night mode'**
+  String get kwDarkPages;
+
+  /// No description provided for @kwCookies.
+  ///
+  /// In en, this message translates to:
+  /// **'cookies site data sign out logout'**
+  String get kwCookies;
+
+  /// No description provided for @kwHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'history browsing delete clear'**
+  String get kwHistory;
+
+  /// No description provided for @kwPrivateLock.
+  ///
+  /// In en, this message translates to:
+  /// **'fingerprint face passcode biometric incognito'**
+  String get kwPrivateLock;
+
+  /// No description provided for @kwSearchEngine.
+  ///
+  /// In en, this message translates to:
+  /// **'google duckduckgo bing default search'**
+  String get kwSearchEngine;
+
+  /// No description provided for @kwDns.
+  ///
+  /// In en, this message translates to:
+  /// **'dns doh private dns'**
+  String get kwDns;
+
+  /// No description provided for @kwTextSize.
+  ///
+  /// In en, this message translates to:
+  /// **'zoom font bigger smaller'**
+  String get kwTextSize;
+
+  /// No description provided for @kwPasswords.
+  ///
+  /// In en, this message translates to:
+  /// **'password autofill proton bitwarden'**
+  String get kwPasswords;
+
+  /// No description provided for @summaryTextSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Text size {percent}%'**
+  String summaryTextSize(int percent);
+
+  /// No description provided for @summaryShortcuts.
+  ///
+  /// In en, this message translates to:
+  /// **'Shortcuts: {count}'**
+  String summaryShortcuts(int count);
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {
