@@ -43,7 +43,13 @@ jobs:
           }
           fetch Phishing.Database phishing.txt \
             https://raw.githubusercontent.com/mitchellkrogza/Phishing.Database/master/phishing-domains-ACTIVE.txt
-          fetch URLhaus urlhaus.txt https://urlhaus.abuse.ch/downloads/hostfile/
+          # URLhaus retired this free download (it answers 410 Gone) and now
+          # wants an abuse.ch key. Until one is set up, the list carries
+          # phishing sites only: an empty malware part is valid.
+          if ! fetch URLhaus urlhaus.txt https://urlhaus.abuse.ch/downloads/hostfile/; then
+            echo "::warning::No malware sites today: publishing phishing sites only."
+            : > urlhaus.txt
+          fi
           fetch "Public Suffix List" psl.dat \
             https://raw.githubusercontent.com/publicsuffix/list/main/public_suffix_list.dat
           # The most visited sites, never warned about as a whole: Tranco,
