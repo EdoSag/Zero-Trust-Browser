@@ -34,10 +34,10 @@ jobs:
           # Names the source and its answer when a download fails, so the
           # log says which one broke.
           fetch() {
-            local name=$1 out=$2 url=$3 code
+            local name=$1 out=$2 url=$3 level=${4:-error} code
             code=$(curl -sSL --retry 3 -o "$out" -w '%{http_code}' "$url") || code="${code:-000}"
             if [ "$code" != 200 ]; then
-              echo "::error::$name download failed (HTTP $code): $url"
+              echo "::$level::$name download failed (HTTP $code): $url"
               return 1
             fi
           }
@@ -46,7 +46,7 @@ jobs:
           # URLhaus retired this free download (it answers 410 Gone) and now
           # wants an abuse.ch key. Until one is set up, the list carries
           # phishing sites only: an empty malware part is valid.
-          if ! fetch URLhaus urlhaus.txt https://urlhaus.abuse.ch/downloads/hostfile/; then
+          if ! fetch URLhaus urlhaus.txt https://urlhaus.abuse.ch/downloads/hostfile/ warning; then
             echo "::warning::No malware sites today: publishing phishing sites only."
             : > urlhaus.txt
           fi
@@ -54,7 +54,7 @@ jobs:
             https://raw.githubusercontent.com/publicsuffix/list/main/public_suffix_list.dat
           # The most visited sites, never warned about as a whole: Tranco,
           # or Cisco Umbrella's list when Tranco is down.
-          if fetch Tranco top.zip https://tranco-list.eu/top-1m.csv.zip; then
+          if fetch Tranco top.zip https://tranco-list.eu/top-1m.csv.zip warning; then
             echo "Top sites: Tranco"
           else
             fetch Umbrella top.zip \
