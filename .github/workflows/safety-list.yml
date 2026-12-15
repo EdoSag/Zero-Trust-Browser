@@ -35,7 +35,10 @@ jobs:
           # log says which one broke.
           fetch() {
             local name=$1 out=$2 url=$3 level=${4:-error} code
-            code=$(curl -sSL --retry 3 -o "$out" -w '%{http_code}' "$url") || code="${code:-000}"
+            if ! code=$(curl -sSL --retry 3 -o "$out" -w '%{http_code}' "$url"); then
+              echo "::$level::$name download failed (curl error, HTTP ${code:-000}): $url"
+              return 1
+            fi
             if [ "$code" != 200 ]; then
               echo "::$level::$name download failed (HTTP $code): $url"
               return 1
