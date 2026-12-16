@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:zero_trust_core/zero_trust_core.dart';
 import 'package:zerotrust_browser/browser/blocklist_updater.dart';
 import 'package:zerotrust_browser/browser/safety_list.dart';
@@ -59,8 +58,6 @@ class BrowserSettingsPage extends ConsumerWidget {
     privacyPolicyUrl: Uri.parse('https://zerotrust.bz/privacy/'),
     termsUrl: Uri.parse('https://zerotrust.bz/terms/'),
     supportUrl: Uri.parse('https://zerotrust.bz/support/'),
-    onOpenUrl: (Uri url) =>
-        launchUrl(url, mode: LaunchMode.externalApplication),
     groups: groups(context, ref),
   );
 

@@ -1,19 +1,27 @@
-import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:zero_trust_core/zero_trust_core.dart';
 import 'package:zerotrust_browser/app/app_gate.dart';
 import 'package:zerotrust_browser/app/browser_config.dart';
 import 'package:zerotrust_browser/app/language.dart';
 import 'package:zerotrust_browser/l10n/l10n.dart';
-import 'app/email_links.dart';
 
-Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+Future<void> main() => ztRunApp(
+  config: browserAppConfig,
+  beforeStart: () async {
+    // First, before anything else: move the browser's old language choice
+    // into the core setting, so the language preload below reads it.
+    await migrateBrowserLanguage();
+    _addLicenses();
+    await dotenv.load(fileName: '.env');
+  },
+  server: () => ZtServer.fromEnv(dotenv.env),
+  app: const ZeroTrustBrowserApp(),
+);
+
+void _addLicenses() {
   // Shown under Settings > Open-source licences.
   LicenseRegistry.addLicense(
     () => Stream<LicenseEntry>.value(
@@ -45,47 +53,19 @@ Apache License, Version 2.0 (https://www.apache.org/licenses/LICENSE-2.0).''',
       ),
     ),
   );
-  await migrateBrowserLanguage();
-  await ZtLanguageController.preload();
-  await dotenv.load(fileName: '.env');
-  await Supabase.initialize(
-    url: dotenv.env['SUPABASE_URL']!,
-    publishableKey: dotenv.env['SUPABASE_ANON_KEY']!,
-  );
-  unawaited(EmailLinks.listen());
-  runApp(
-    ProviderScope(
-      overrides: [ztAppConfigProvider.overrideWithValue(browserAppConfig)],
-      child: const ZeroTrustBrowserApp(),
-    ),
-  );
 }
 
-class ZeroTrustBrowserApp extends ConsumerWidget {
+class ZeroTrustBrowserApp extends StatelessWidget {
   const ZeroTrustBrowserApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return ZtThemeBuilder(
-      builder: (context, theme, darkTheme, mode) => MaterialApp(
-        // On-device task switcher label; the store name is Zero-Trust Browser.
-        title: 'ZT Browser',
-        theme: theme,
-        darkTheme: darkTheme,
-        themeMode: mode,
-        // English (default) or Hebrew, from Settings → Appearance →
-        // Language, shared with every Zero-Trust app's core screens.
-        locale: ref.watch(ztLanguageProvider),
-        localizationsDelegates: const [AppL10n.delegate, ...ZtLanguages.delegates],
-        supportedLocales: ZtLanguages.supported,
-        home: const ZtSignInHandoffScope(child: AppGate()),
-        // Any touch on any screen counts as activity for auto-lock.
-        builder: (BuildContext context, Widget? child) => Listener(
-          onPointerDown: (_) =>
-              ref.read(vaultControllerProvider.notifier).touch(),
-          child: child,
-        ),
-      ),
+  Widget build(BuildContext context) {
+    // Touches anywhere count as activity for auto-lock (ZtAppFrame).
+    return const ZtAppFrame(
+      // On-device task switcher label; the store name is Zero-Trust Browser.
+      title: 'ZT Browser',
+      localizationsDelegates: [AppL10n.delegate],
+      home: AppGate(),
     );
   }
 }
