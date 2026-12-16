@@ -5,7 +5,6 @@ import 'package:zerotrust_browser/browser/privacy_report.dart';
 import 'package:zerotrust_browser/browser/tabs.dart';
 import 'package:zerotrust_browser/engine/engine.dart';
 import 'package:zerotrust_browser/pages/browser_home.dart';
-import 'email_links.dart';
 
 /// The shared account gate ([ZtAccountGate]) around the browser, plus what
 /// the browser itself does when it locks.
@@ -43,8 +42,8 @@ class AppGate extends ConsumerWidget {
     });
     // Touches count as activity for auto-lock: see ZeroTrustBrowserApp.
     return ZtAccountGate(
-      emailRedirectTo: EmailLinks.confirmed,
-      passwordResetRedirectTo: EmailLinks.passwordReset,
+      emailRedirectTo: ZtEmailLinks.confirmed,
+      passwordResetRedirectTo: ZtEmailLinks.passwordResetFor('browser'),
       onSignedOut: () => _onSignedOut(ref),
       home: (_) => const BrowserHome(),
     );
