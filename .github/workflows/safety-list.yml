@@ -31,17 +31,36 @@ jobs:
       - name: Get the sources
         run: |
           cd "$RUNNER_TEMP"
-          curl -fsSL --retry 3 -o phishing.txt \
+          # Names the source and its answer when a download fails, so the
+          # log says which one broke.
+          fetch() {
+            local name=$1 out=$2 url=$3 level=${4:-error} code
+            if ! code=$(curl -sSL --retry 3 -o "$out" -w '%{http_code}' "$url"); then
+              echo "::$level::$name download failed (curl error, HTTP ${code:-000}): $url"
+              return 1
+            fi
+            if [ "$code" != 200 ]; then
+              echo "::$level::$name download failed (HTTP $code): $url"
+              return 1
+            fi
+          }
+          fetch Phishing.Database phishing.txt \
             https://raw.githubusercontent.com/mitchellkrogza/Phishing.Database/master/phishing-domains-ACTIVE.txt
-          curl -fsSL --retry 3 -o urlhaus.txt https://urlhaus.abuse.ch/downloads/hostfile/
-          curl -fsSL --retry 3 -o psl.dat \
+          # URLhaus retired this free download (it answers 410 Gone) and now
+          # wants an abuse.ch key. Until one is set up, the list carries
+          # phishing sites only: an empty malware part is valid.
+          if ! fetch URLhaus urlhaus.txt https://urlhaus.abuse.ch/downloads/hostfile/ warning; then
+            echo "::warning::No malware sites today: publishing phishing sites only."
+            : > urlhaus.txt
+          fi
+          fetch "Public Suffix List" psl.dat \
             https://raw.githubusercontent.com/publicsuffix/list/main/public_suffix_list.dat
           # The most visited sites, never warned about as a whole: Tranco,
           # or Cisco Umbrella's list when Tranco is down.
-          if curl -fsSL --retry 3 -o top.zip https://tranco-list.eu/top-1m.csv.zip; then
+          if fetch Tranco top.zip https://tranco-list.eu/top-1m.csv.zip warning; then
             echo "Top sites: Tranco"
           else
-            curl -fsSL --retry 3 -o top.zip \
+            fetch Umbrella top.zip \
               https://s3-us-west-1.amazonaws.com/umbrella-static/top-1m.csv.zip
             echo "Top sites: Umbrella"
           fi
