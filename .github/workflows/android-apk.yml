@@ -48,8 +48,6 @@ jobs:
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
       ENV_FILE: ${{ secrets.ENV_FILE }}
 
-            --latest
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
   # The Windows desktop app of the same release, built beside the APK. Pull
   # requests build it through windows.yml's own pull_request trigger.
