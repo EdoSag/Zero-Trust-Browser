@@ -395,7 +395,11 @@ pages was bad (Tranco top sites and the Public Suffix List decide), signs
 the result with the same key as the blocklist and uploads
 `safety-list.bin.gz` and its `.sig` to the rolling `safety-list` release.
 The app checks once a day. Run the workflow once by hand after merging so
-the first list exists.
+the first list exists. To test the downloads and the build without
+publishing, run it by hand with "publish" unticked.
+
+Phishing.Database serves its list from `phish.co.za/latest/` (the address its
+README gives), no longer from its GitHub repository.
 
 ## Build from source
 
@@ -450,7 +454,7 @@ run's Summary page.
 - Blocklists: [EasyList, EasyPrivacy and the EasyList Cookie List](https://easylist.to)
   by The EasyList authors, used under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)
   (see `assets/blocklist/LICENSE`).
-- Phishing and malware list: [Phishing.Database](https://github.com/mitchellkrogza/Phishing.Database)
+- Phishing and malware list: [Phishing.Database](https://github.com/Phishing-Database/Phishing.Database)
   by Mitchell Krog and Nissar Chababy (MIT) and [URLhaus](https://urlhaus.abuse.ch)
   by abuse.ch (CC0), as hashes; [Tranco](https://tranco-list.eu) and the
   [Public Suffix List](https://publicsuffix.org) are used when building it.
