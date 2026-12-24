@@ -13,6 +13,11 @@ on:
     # Every day, 05:23 UTC.
     - cron: '23 5 * * *'
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the list (untick to only test the downloads and the build)
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -31,17 +36,62 @@ jobs:
       - name: Get the sources
         run: |
           cd "$RUNNER_TEMP"
-          curl -fsSL --retry 3 -o phishing.txt \
-            https://raw.githubusercontent.com/mitchellkrogza/Phishing.Database/master/phishing-domains-ACTIVE.txt
-          curl -fsSL --retry 3 -o urlhaus.txt https://urlhaus.abuse.ch/downloads/hostfile/
-          curl -fsSL --retry 3 -o psl.dat \
+          # Names the source and its answer when a download fails, so the
+          # log says which one broke.
+          fetch() {
+            local name=$1 out=$2 url=$3 level=${4:-error} code
+            if ! code=$(curl -sSL --retry 3 -o "$out" -w '%{http_code}' "$url"); then
+              echo "::$level::$name download failed (curl error, HTTP ${code:-000}): $url"
+              return 1
+            fi
+            if [ "$code" != 200 ]; then
+              echo "::$level::$name download failed (HTTP $code): $url"
+              return 1
+            fi
+          }
+          # Phishing.Database took its list files out of its GitHub
+          # repository in December 2026 (the old raw.githubusercontent.com
+          # address answers 404). Its README now names this address as the
+          # official source, with checksums in a GitHub repository of its own.
+          fetch Phishing.Database phishing.txt \
+            https://phish.co.za/latest/phishing-domains-ACTIVE.txt
+          # The checksum comes from GitHub, not from the download's own
+          # server. The two are published a moment apart, so a mismatch is
+          # tried once more and then only warned about: the build below
+          # still refuses a list that is too short.
+          checksum_ok() {
+            fetch "Phishing.Database checksum" phishing.sha256 \
+              https://raw.githubusercontent.com/Phishing-Database/checksums/refs/heads/master/phishing-domains-ACTIVE.txt.sha256 \
+              warning || return 1
+            [ "$(cut -c1-64 phishing.sha256)" = "$(sha256sum phishing.txt | cut -c1-64)" ]
+          }
+          if checksum_ok; then
+            echo "Phishing.Database checksum matches."
+          else
+            sleep 90
+            fetch Phishing.Database phishing.txt \
+              https://phish.co.za/latest/phishing-domains-ACTIVE.txt
+            if checksum_ok; then
+              echo "Phishing.Database checksum matches (second try)."
+            else
+              echo "::warning::Phishing.Database checksum does not match the one in Phishing-Database/checksums."
+            fi
+          fi
+          # URLhaus retired this free download (it answers 410 Gone) and now
+          # wants an abuse.ch key. Until one is set up, the list carries
+          # phishing sites only: an empty malware part is valid.
+          if ! fetch URLhaus urlhaus.txt https://urlhaus.abuse.ch/downloads/hostfile/ warning; then
+            echo "::warning::No malware sites today: publishing phishing sites only."
+            : > urlhaus.txt
+          fi
+          fetch "Public Suffix List" psl.dat \
             https://raw.githubusercontent.com/publicsuffix/list/main/public_suffix_list.dat
           # The most visited sites, never warned about as a whole: Tranco,
           # or Cisco Umbrella's list when Tranco is down.
-          if curl -fsSL --retry 3 -o top.zip https://tranco-list.eu/top-1m.csv.zip; then
+          if fetch Tranco top.zip https://tranco-list.eu/top-1m.csv.zip warning; then
             echo "Top sites: Tranco"
           else
-            curl -fsSL --retry 3 -o top.zip \
+            fetch Umbrella top.zip \
               https://s3-us-west-1.amazonaws.com/umbrella-static/top-1m.csv.zip
             echo "Top sites: Umbrella"
           fi
@@ -78,11 +128,13 @@ jobs:
             -in safety-list.bin.gz -sigfile "$RUNNER_TEMP/sig.bin"
 
       - name: Publish on the "safety-list" release
+        # A run started by hand with "publish" unticked stops here.
+        if: github.event_name != 'workflow_dispatch' || inputs.publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           DATE=$(head -c 200 "$RUNNER_TEMP/safety-list.bin" | sed -nE 's/^# list-date: (.*)$/\1/p' | head -1)
-          NOTES="The phishing and malware list ZT Browser downloads each day (list from $DATE UTC). Hashed site names from Phishing.Database by Mitchell Krog and Nissar Chababy (MIT, https://github.com/mitchellkrogza/Phishing.Database) and URLhaus by abuse.ch (CC0, https://urlhaus.abuse.ch). Not an app release."
+          NOTES="The phishing and malware list ZT Browser downloads each day (list from $DATE UTC). Hashed site names from Phishing.Database by Mitchell Krog and Nissar Chababy (MIT, https://github.com/Phishing-Database/Phishing.Database) and URLhaus by abuse.ch (CC0, https://urlhaus.abuse.ch). Not an app release."
           if ! gh release view safety-list >/dev/null 2>&1; then
             gh release create safety-list --target "$GITHUB_SHA" --latest=false \
               --title "Safety list (updated daily)" --notes "$NOTES"

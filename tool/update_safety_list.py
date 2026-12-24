@@ -3,8 +3,8 @@
 
 Sources, both free to share:
 
-  * Phishing.Database by Mitchell Krog and Nissar Chababy (MIT),
-    phishing-domains-ACTIVE.txt: phishing sites still online.
+  * Phishing.Database by Mitchell Krog, Nissar Chababy and contributors
+    (MIT), phishing-domains-ACTIVE.txt: phishing sites still online.
   * URLhaus by abuse.ch (CC0), hostfile: hosts serving malware now.
 
 Whole sites that host user pages (docs.google.com, telegra.ph...) turn up
