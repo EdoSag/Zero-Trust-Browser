@@ -74,7 +74,8 @@ jobs:
             if checksum_ok; then
               echo "Phishing.Database checksum matches (second try)."
             else
-              echo "::warning::Phishing.Database checksum does not match the one in Phishing-Database/checksums."
+              echo "::warning::Phishing.Database checksum does not match the one in Phishing-Database/checksums (file $(sha256sum phishing.txt | cut -c1-16), published $(cut -c1-16 phishing.sha256))."
+              curl -sSI https://phish.co.za/latest/phishing-domains-ACTIVE.txt | grep -i -E '^(last-modified|content-length|etag):' || true
             fi
           fi
           # URLhaus retired this free download (it answers 410 Gone) and now
