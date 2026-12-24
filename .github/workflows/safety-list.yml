@@ -52,32 +52,12 @@ jobs:
           # Phishing.Database took its list files out of its GitHub
           # repository in December 2026 (the old raw.githubusercontent.com
           # address answers 404). Its README now names this address as the
-          # official source, with checksums in a GitHub repository of its own.
+          # official source. The checksums it publishes on GitHub lag behind
+          # the file (tried December 24: the file was 20 minutes old, the
+          # checksum older), so they are not compared here; the build below
+          # refuses a list that is too short.
           fetch Phishing.Database phishing.txt \
             https://phish.co.za/latest/phishing-domains-ACTIVE.txt
-          # The checksum comes from GitHub, not from the download's own
-          # server. The two are published a moment apart, so a mismatch is
-          # tried once more and then only warned about: the build below
-          # still refuses a list that is too short.
-          checksum_ok() {
-            fetch "Phishing.Database checksum" phishing.sha256 \
-              https://raw.githubusercontent.com/Phishing-Database/checksums/refs/heads/master/phishing-domains-ACTIVE.txt.sha256 \
-              warning || return 1
-            [ "$(cut -c1-64 phishing.sha256)" = "$(sha256sum phishing.txt | cut -c1-64)" ]
-          }
-          if checksum_ok; then
-            echo "Phishing.Database checksum matches."
-          else
-            sleep 90
-            fetch Phishing.Database phishing.txt \
-              https://phish.co.za/latest/phishing-domains-ACTIVE.txt
-            if checksum_ok; then
-              echo "Phishing.Database checksum matches (second try)."
-            else
-              echo "::warning::Phishing.Database checksum does not match the one in Phishing-Database/checksums (file $(sha256sum phishing.txt | cut -c1-16), published $(cut -c1-16 phishing.sha256))."
-              curl -sSI https://phish.co.za/latest/phishing-domains-ACTIVE.txt | grep -i -E '^(last-modified|content-length|etag):' || true
-            fi
-          fi
           # URLhaus retired this free download (it answers 410 Gone) and now
           # wants an abuse.ch key. Until one is set up, the list carries
           # phishing sites only: an empty malware part is valid.

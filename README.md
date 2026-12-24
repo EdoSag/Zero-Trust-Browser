@@ -401,8 +401,7 @@ the first list exists. To test the downloads and the build without
 publishing, run it by hand with "publish" unticked.
 
 Phishing.Database serves its list from `phish.co.za/latest/` (the address its
-README gives) and its checksums from the `Phishing-Database/checksums`
-repository; the workflow compares the two.
+README gives), no longer from its GitHub repository.
 
 ## Build from source
 
