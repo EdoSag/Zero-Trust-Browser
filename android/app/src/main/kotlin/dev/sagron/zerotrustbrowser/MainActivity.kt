@@ -1,6 +1,8 @@
 package dev.sagron.zerotrustbrowser
 
 import android.Manifest
+import bz.zerotrust.core.ZtIntents
+import bz.zerotrust.core.ZtSameSigner
 import bz.zerotrust.core.ZtScreenGuard
 import android.app.PictureInPictureParams
 import android.app.role.RoleManager
@@ -1312,7 +1314,7 @@ class MainActivity : FlutterFragmentActivity(), ZtTab.TabHost {
     /** The tab and site a code was asked for, while ZT Authenticator is open. */
     private var codeRequest: Pair<String, String>? = null
 
-    private fun codeIntent(): Intent = Intent(CODE_ACTION).addCategory(CODE_CATEGORY)
+    private fun codeIntent(): Intent = Intent(ZtIntents.ACTION_PICK_TEXT).addCategory(ZtIntents.CATEGORY_ONE_TIME_CODE)
 
     /**
      * The app that hands out codes, only when it is a Zero-Trust app (signed
@@ -1322,12 +1324,10 @@ class MainActivity : FlutterFragmentActivity(), ZtTab.TabHost {
     private fun authenticator(): String? {
         @Suppress("DEPRECATION")
         val found = packageManager.queryIntentActivities(codeIntent(), 0)
+        // Another app, not the browser itself, signed with exactly this app's key
+        // (Core's ZtSameSigner: current signers, false on any error).
         return found.map { it.activityInfo.packageName }.distinct().firstOrNull { pkg ->
-            pkg != packageName && try {
-                packageManager.checkSignatures(packageName, pkg) == PackageManager.SIGNATURE_MATCH
-            } catch (e: Exception) {
-                false
-            }
+            ZtSameSigner.isSibling(this, pkg)
         }
     }
 
@@ -1350,8 +1350,8 @@ class MainActivity : FlutterFragmentActivity(), ZtTab.TabHost {
         waiting.remove(REQUEST_CODE)?.success("canceled")
         val intent = codeIntent()
             .setPackage(app)
-            .putExtra(EXTRA_FOR_PACKAGE, packageName)
-            .putExtra(EXTRA_FOR_DOMAIN, host)
+            .putExtra(ZtIntents.EXTRA_FOR_PACKAGE, packageName)
+            .putExtra(ZtIntents.EXTRA_FOR_DOMAIN, host)
         try {
             waiting[REQUEST_CODE] = result
             codeRequest = tab.id to host
@@ -1367,7 +1367,7 @@ class MainActivity : FlutterFragmentActivity(), ZtTab.TabHost {
 
     /** What came back from ZT Authenticator, filled into the page if it can be. */
     private fun codeAnswer(asked: Pair<String, String>?, resultCode: Int, data: Intent?, done: (String) -> Unit) {
-        val raw = if (resultCode == RESULT_OK) data?.getStringExtra(EXTRA_TEXT) else null
+        val raw = if (resultCode == RESULT_OK) data?.getStringExtra(ZtIntents.EXTRA_TEXT) else null
         if (asked == null || raw == null) {
             done("canceled")
             return
@@ -1377,7 +1377,7 @@ class MainActivity : FlutterFragmentActivity(), ZtTab.TabHost {
             done("invalid")
             return
         }
-        val until = data?.getLongExtra(EXTRA_VALID_UNTIL, 0L) ?: 0L
+        val until = data?.getLongExtra(ZtIntents.EXTRA_VALID_UNTIL, 0L) ?: 0L
         if (until > 0L && until <= System.currentTimeMillis()) {
             done("expired")
             return
@@ -1395,7 +1395,7 @@ class MainActivity : FlutterFragmentActivity(), ZtTab.TabHost {
     /** The tab and site a card was asked for, while ZT Wallet is open. */
     private var cardRequest: Pair<String, String>? = null
 
-    private fun cardIntent(): Intent = Intent(CODE_ACTION).addCategory(CARD_CATEGORY)
+    private fun cardIntent(): Intent = Intent(ZtIntents.ACTION_PICK_TEXT).addCategory(ZtIntents.CATEGORY_CARD)
 
     /**
      * ZT Wallet, only when it is a Zero-Trust app (signed with this app's
@@ -1405,12 +1405,10 @@ class MainActivity : FlutterFragmentActivity(), ZtTab.TabHost {
     private fun wallet(): String? {
         @Suppress("DEPRECATION")
         val found = packageManager.queryIntentActivities(cardIntent(), 0)
+        // Another app, not the browser itself, signed with exactly this app's key
+        // (Core's ZtSameSigner: current signers, false on any error).
         return found.map { it.activityInfo.packageName }.distinct().firstOrNull { pkg ->
-            pkg != packageName && try {
-                packageManager.checkSignatures(packageName, pkg) == PackageManager.SIGNATURE_MATCH
-            } catch (e: Exception) {
-                false
-            }
+            ZtSameSigner.isSibling(this, pkg)
         }
     }
 
@@ -1436,9 +1434,9 @@ class MainActivity : FlutterFragmentActivity(), ZtTab.TabHost {
         waiting.remove(REQUEST_CARD)?.success("canceled")
         val intent = cardIntent()
             .setPackage(app)
-            .putExtra(EXTRA_CARD_FIELD, "all")
-            .putExtra(EXTRA_FOR_PACKAGE, packageName)
-            .putExtra(EXTRA_FOR_DOMAIN, host)
+            .putExtra(ZtIntents.EXTRA_CARD_FIELD, "all")
+            .putExtra(ZtIntents.EXTRA_FOR_PACKAGE, packageName)
+            .putExtra(ZtIntents.EXTRA_FOR_DOMAIN, host)
         try {
             waiting[REQUEST_CARD] = result
             cardRequest = tab.id to host
@@ -1829,18 +1827,10 @@ class MainActivity : FlutterFragmentActivity(), ZtTab.TabHost {
         private const val REQUEST_CODE = 4109
         private const val REQUEST_CARD = 4110
 
-        /** ZT Authenticator's code picker (its CodePick.kt). */
-        private const val CODE_ACTION = "bz.zerotrust.action.PICK_TEXT"
-        private const val CODE_CATEGORY = "bz.zerotrust.category.ONE_TIME_CODE"
-        private const val EXTRA_FOR_PACKAGE = "bz.zerotrust.extra.FOR_PACKAGE"
-        private const val EXTRA_FOR_DOMAIN = "bz.zerotrust.extra.FOR_DOMAIN"
-        private const val EXTRA_TEXT = "bz.zerotrust.extra.TEXT"
-        private const val EXTRA_VALID_UNTIL = "bz.zerotrust.extra.VALID_UNTIL"
-
-        /** ZT Wallet's card picker (its TextPick.kt). */
-        private const val CARD_CATEGORY = "bz.zerotrust.category.CARD"
-        private const val EXTRA_CARD_FIELD = "bz.zerotrust.extra.CARD_FIELD"
-        private const val EXTRA_CARD = "bz.zerotrust.extra.CARD_"
+        // ZT Authenticator's code picker and ZT Wallet's card picker are asked with the
+        // suite's names from Core's one list (bz.zerotrust.core.ZtIntents): PICK_TEXT
+        // with CATEGORY_ONE_TIME_CODE or CATEGORY_CARD, FOR_PACKAGE, FOR_DOMAIN,
+        // CARD_FIELD; answered with TEXT and VALID_UNTIL, or the CARD_ extras.
 
         private val CARD_NUMBER = Regex("^[0-9]{12,19}$")
         private val CARD_MONTH = Regex("^(0[1-9]|1[0-2])$")
@@ -1853,7 +1843,7 @@ class MainActivity : FlutterFragmentActivity(), ZtTab.TabHost {
          * needed, the rest is left out when it doesn't look right.
          */
         internal fun cardOf(data: Intent): Map<String, String>? {
-            fun get(key: String) = data.getStringExtra(EXTRA_CARD + key)?.trim()
+            fun get(key: String) = data.getStringExtra(ZtIntents.EXTRA_CARD_PREFIX + key)?.trim()
             val number = get("NUMBER")?.filter { it.isDigit() } ?: return null
             if (!CARD_NUMBER.matches(number) || !luhn(number)) return null
             val out = linkedMapOf("number" to number)
