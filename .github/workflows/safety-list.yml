@@ -6,6 +6,9 @@
 # copy: the addresses you visit are never sent anywhere.
 #
 # Uses the BLOCKLIST_SIGNING_KEY secret the Blocklist workflow already has.
+# The malware part also needs the URLHAUS_AUTH_KEY secret, an abuse.ch
+# Auth-Key (free account at https://auth.abuse.ch). Without it the list
+# carries phishing sites only.
 name: Safety list
 
 on:
@@ -34,18 +37,21 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
       - name: Get the sources
+        env:
+          URLHAUS_AUTH_KEY: ${{ secrets.URLHAUS_AUTH_KEY }}
         run: |
           cd "$RUNNER_TEMP"
           # Names the source and its answer when a download fails, so the
-          # log says which one broke.
+          # log says which one broke. A fifth argument is the address to
+          # print in place of the real one, for an address that holds a key.
           fetch() {
-            local name=$1 out=$2 url=$3 level=${4:-error} code
+            local name=$1 out=$2 url=$3 level=${4:-error} shown=${5:-$3} code
             if ! code=$(curl -sSL --retry 3 -o "$out" -w '%{http_code}' "$url"); then
-              echo "::$level::$name download failed (curl error, HTTP ${code:-000}): $url"
+              echo "::$level::$name download failed (curl error, HTTP ${code:-000}): $shown"
               return 1
             fi
             if [ "$code" != 200 ]; then
-              echo "::$level::$name download failed (HTTP $code): $url"
+              echo "::$level::$name download failed (HTTP $code): $shown"
               return 1
             fi
           }
@@ -58,12 +64,30 @@ jobs:
           # refuses a list that is too short.
           fetch Phishing.Database phishing.txt \
             https://phish.co.za/latest/phishing-domains-ACTIVE.txt
-          # URLhaus retired this free download (it answers 410 Gone) and now
-          # wants an abuse.ch key. Until one is set up, the list carries
-          # phishing sites only: an empty malware part is valid.
-          if ! fetch URLhaus urlhaus.txt https://urlhaus.abuse.ch/downloads/hostfile/ warning; then
-            echo "::warning::No malware sites today: publishing phishing sites only."
-            : > urlhaus.txt
+          # URLhaus retired its free download in October 2026 (it answers
+          # 410 Gone). Its lists now want an abuse.ch Auth-Key in the address
+          # (https://urlhaus.abuse.ch/api/): the URLHAUS_AUTH_KEY secret,
+          # which is never printed. Without the secret, or when the download
+          # fails, the list carries phishing sites only: an empty malware
+          # part is valid.
+          : > urlhaus.txt
+          key=$(printf '%s' "$URLHAUS_AUTH_KEY" | tr -d '[:space:]')
+          if [ -z "$key" ]; then
+            echo "::warning::No URLHAUS_AUTH_KEY secret (Settings > Secrets and variables > Actions): publishing phishing sites only."
+          elif printf '%s' "$key" | grep -q '[^A-Za-z0-9]'; then
+            echo "::warning::The URLHAUS_AUTH_KEY secret is not an abuse.ch Auth-Key (letters and digits only): publishing phishing sites only."
+          else
+            # GitHub hides the secret as it was saved; this also hides it
+            # when it was saved with a space or a line break around it.
+            echo "::add-mask::$key"
+            if fetch URLhaus urlhaus.download \
+                "https://urlhaus-api.abuse.ch/v2/files/exports/$key/hostfile.txt" warning \
+                'https://urlhaus-api.abuse.ch/v2/files/exports/<key>/hostfile.txt'; then
+              mv urlhaus.download urlhaus.txt
+            else
+              echo "::warning::No malware sites today: publishing phishing sites only."
+            fi
+            rm -f urlhaus.download
           fi
           fetch "Public Suffix List" psl.dat \
             https://raw.githubusercontent.com/publicsuffix/list/main/public_suffix_list.dat
@@ -81,8 +105,15 @@ jobs:
 
       - name: Build the list
         run: |
+          set -o pipefail
           python3 -I tool/update_safety_list.py "$RUNNER_TEMP/phishing.txt" "$RUNNER_TEMP/urlhaus.txt" \
-            "$RUNNER_TEMP/psl.dat" "$RUNNER_TEMP/top.csv" "$RUNNER_TEMP/safety-list.bin"
+            "$RUNNER_TEMP/psl.dat" "$RUNNER_TEMP/top.csv" "$RUNNER_TEMP/safety-list.bin" \
+            | tee "$RUNNER_TEMP/build.txt"
+          # URLhaus answered, but not with a hosts list (an error page, or a
+          # new format): say so, since the run still passes.
+          if [ -s "$RUNNER_TEMP/urlhaus.txt" ] && grep -q 'malware 0,' "$RUNNER_TEMP/build.txt"; then
+            echo "::warning::URLhaus answered without a single site name: publishing phishing sites only."
+          fi
           gzip -9n -c "$RUNNER_TEMP/safety-list.bin" > safety-list.bin.gz
           ls -l safety-list.bin.gz
 

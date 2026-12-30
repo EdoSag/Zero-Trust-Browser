@@ -400,6 +400,11 @@ The app checks once a day. Run the workflow once by hand after merging so
 the first list exists. To test the downloads and the build without
 publishing, run it by hand with "publish" unticked.
 
+URLhaus gives its list only to holders of an abuse.ch Auth-Key (a free
+account at <https://auth.abuse.ch>). The workflow reads it from the
+`URLHAUS_AUTH_KEY` secret. Without the secret, or when URLhaus is down, the
+run still passes and the list carries phishing sites only.
+
 Phishing.Database serves its list from `phish.co.za/latest/` (the address its
 README gives), no longer from its GitHub repository.
 
