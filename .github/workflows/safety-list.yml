@@ -9,6 +9,11 @@
 # The malware part also needs the URLHAUS_AUTH_KEY secret, an abuse.ch
 # Auth-Key (free account at https://auth.abuse.ch). Without it the list
 # carries phishing sites only.
+#
+# With the SAFETY_DB_URL secret, every site name the list is built from is
+# also kept in our own database, and the list is built from that copy when
+# Phishing.Database is gone (see "Keep a copy in our database" below).
+# Without the secret the job works as it did before.
 name: Safety list
 
 on:
@@ -21,6 +26,14 @@ on:
         description: Publish the list (untick to only test the downloads and the build)
         type: boolean
         default: true
+      accept_shorter_list:
+        description: "Accept a shorter list: take a phishing list less than half as long as the last good one"
+        type: boolean
+        default: false
+      load_archive:
+        description: "Load the archive: also store Phishing.Database's past names in our database (once)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -39,6 +52,7 @@ jobs:
       - name: Get the sources
         env:
           URLHAUS_AUTH_KEY: ${{ secrets.URLHAUS_AUTH_KEY }}
+          LOAD_ARCHIVE: ${{ inputs.load_archive }}
         run: |
           cd "$RUNNER_TEMP"
           # Names the source and its answer when a download fails, so the
@@ -62,8 +76,24 @@ jobs:
           # the file (tried December 24: the file was 20 minutes old, the
           # checksum older), so they are not compared here; the build below
           # refuses a list that is too short.
-          fetch Phishing.Database phishing.txt \
-            https://phish.co.za/latest/phishing-domains-ACTIVE.txt
+          # A failed download does not stop the run here: the next step
+          # builds from our own copy of the list, or stops when there is none.
+          if fetch Phishing.Database phishing.txt \
+              https://phish.co.za/latest/phishing-domains-ACTIVE.txt; then
+            echo ok > phishing.state
+          else
+            : > phishing.txt
+            echo failed > phishing.state
+          fi
+          # Every name the project ever listed, for our database only and
+          # only when asked for: the list itself never uses it.
+          : > archive.txt
+          if [ "$LOAD_ARCHIVE" = true ]; then
+            fetch "Phishing.Database archive" archive.download \
+              https://phish.co.za/latest/ALL-phishing-domains.lst warning \
+              && mv archive.download archive.txt
+            rm -f archive.download
+          fi
           # URLhaus retired its free download in October 2026 (it answers
           # 410 Gone). Its lists now want an abuse.ch Auth-Key in the address
           # (https://urlhaus.abuse.ch/api/): the URLHAUS_AUTH_KEY secret,
@@ -103,10 +133,95 @@ jobs:
           unzip -p top.zip > top.csv
           wc -l phishing.txt urlhaus.txt top.csv
 
+      # Our own copy of the names behind the list (B-1 backup): the tables
+      # and functions of Zero-Trust-Core's migrations
+      # 20261231120000_safety_list_backup and
+      # 20261231123000_safety_list_backup_run_marker, reached as the role
+      # zt_safety_writer, which may call those functions and nothing else.
+      # Only site names go there, nothing about who visits what.
+      #
+      # Each day's names are recorded with the day. When Phishing.Database
+      # does not answer, or its list is empty or less than half as long as
+      # the last good one, the list is built from the names of the latest
+      # good run instead, and the run ends red after publishing so it is
+      # seen. A problem with the database never stops a good download from
+      # being published.
+      - name: Keep a copy in our database
+        id: backup
+        env:
+          SAFETY_DB_URL: ${{ secrets.SAFETY_DB_URL }}
+          ACCEPT_SHORTER: ${{ inputs.accept_shorter_list }}
+          LOAD_ARCHIVE: ${{ inputs.load_archive }}
+        run: |
+          cd "$RUNNER_TEMP"
+          tool="$GITHUB_WORKSPACE/tool"
+          state=$(cat phishing.state)
+          if [ -z "$SAFETY_DB_URL" ]; then
+            if [ "$state" != ok ]; then
+              echo "::error::Phishing.Database did not answer, and without the SAFETY_DB_URL secret there is no copy of ours to build from."
+              exit 1
+            fi
+            echo "::warning::No SAFETY_DB_URL secret (Settings > Secrets and variables > Actions): the list is not copied to our database."
+            exit 0
+          fi
+          if ! command -v psql > /dev/null; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
+          fi
+          # The cleaned names, one a line: what the database keeps.
+          python3 -I "$tool/update_safety_list.py" --hosts phishing phishing.txt > phishing.names
+          python3 -I "$tool/update_safety_list.py" --hosts malware urlhaus.txt > urlhaus.names
+          from_backup() {
+            if "$tool/safety_list_db.sh" latest phishing phishing.backup && [ -s phishing.backup ]; then
+              cp phishing.backup phishing.txt
+              echo "used=true" >> "$GITHUB_OUTPUT"
+              echo "::warning::$1 Building from our database's latest good list ($(wc -l < phishing.backup) names)."
+            else
+              echo "::error::$1 Our database has no list to build from either."
+              exit 1
+            fi
+          }
+          force=
+          if [ "$ACCEPT_SHORTER" = true ]; then force=force; fi
+          if [ "$state" != ok ]; then
+            "$tool/safety_list_db.sh" failed phishing phishing.database 'the download failed' > /dev/null \
+              || echo "::warning::Could not log the failed download in our database."
+            from_backup "Phishing.Database did not answer."
+          elif result=$("$tool/safety_list_db.sh" record phishing phishing.database phishing.names $force); then
+            echo "Phishing names in our database: $result"
+            if ! printf '%s' "$result" | grep -Eq '"ok": *true'; then
+              from_backup "Phishing.Database's list is empty or less than half as long as the last good one ($result)."
+            fi
+          else
+            echo "::warning::Our database did not take today's phishing names; the list is built from the download."
+          fi
+          # Malware names are kept too. URLhaus lists what serves malware
+          # right now, so its length swings and is never refused, and the
+          # list is not rebuilt from old malware names.
+          if [ -s urlhaus.names ]; then
+            if result=$("$tool/safety_list_db.sh" record malware urlhaus urlhaus.names force); then
+              echo "Malware names in our database: $result"
+            else
+              echo "::warning::Our database did not take today's malware names."
+            fi
+          fi
+          if [ "$LOAD_ARCHIVE" = true ]; then
+            python3 -I "$tool/update_safety_list.py" --hosts phishing archive.txt > archive.names
+            if [ -s archive.names ] \
+                && new=$("$tool/safety_list_db.sh" seed phishing phishing.database archive.names); then
+              echo "Archive: $(wc -l < archive.names) names read, $new new in our database."
+            else
+              echo "::warning::The archive was not loaded into our database."
+            fi
+          fi
+
       - name: Build the list
+        env:
+          # Names read back from our database are already cleaned; the
+          # builder takes them as they are.
+          NAMES: ${{ steps.backup.outputs.used == 'true' && '--names' || '' }}
         run: |
           set -o pipefail
-          python3 -I tool/update_safety_list.py "$RUNNER_TEMP/phishing.txt" "$RUNNER_TEMP/urlhaus.txt" \
+          python3 -I tool/update_safety_list.py $NAMES "$RUNNER_TEMP/phishing.txt" "$RUNNER_TEMP/urlhaus.txt" \
             "$RUNNER_TEMP/psl.dat" "$RUNNER_TEMP/top.csv" "$RUNNER_TEMP/safety-list.bin" \
             | tee "$RUNNER_TEMP/build.txt"
           # URLhaus answered, but not with a hosts list (an error page, or a
@@ -153,3 +268,9 @@ jobs:
           fi
           gh release upload safety-list safety-list.bin.gz safety-list.bin.gz.sig --clobber
           gh release edit safety-list --latest=false --notes "$NOTES"
+
+      - name: Say so when the list came from our copy
+        if: steps.backup.outputs.used == 'true'
+        run: |
+          echo "::error::This list was built from our database's copy, because Phishing.Database did not answer or its list was refused. The steps above still ran; the source needs a look. If the source really shrank, run this workflow by hand with \"accept a shorter list\" ticked."
+          exit 1

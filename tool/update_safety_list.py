@@ -32,7 +32,20 @@ File (before gzip), a text header ending in an empty line, then binary:
 
 Usage:
 
-    python3 -I tool/update_safety_list.py PHISHING URLHAUS PSL TOP OUT
+    python3 -I tool/update_safety_list.py [--names] PHISHING URLHAUS PSL TOP OUT
+
+    python3 -I tool/update_safety_list.py --hosts phishing|malware FILE
+
+The second form prints a source file's site names, cleaned, one a line and
+sorted: what tool/safety_list_db.sh keeps in our database. Nothing is
+filtered out there, so a list rebuilt from the database goes through the
+same top-sites rule as one built from the download.
+
+With --names, PHISHING is such a file of cleaned names (the list read back
+from our database). They are taken as they are: cleaning a name twice
+would change it (www.www.a.example is kept as www.a.example, and a second
+pass would make it a.example), and the rebuilt list has to be the one the
+download gave.
 """
 
 import datetime
@@ -80,6 +93,17 @@ def read_phishing(path):
                 h = clean(line)
                 if h:
                     out.add(h)
+    return out
+
+
+def read_names(path):
+    """Names --hosts already cleaned, one a line: taken as they are."""
+    out = set()
+    with open(path, encoding='utf-8', errors='replace') as f:
+        for line in f:
+            h = line.strip()
+            if h and h not in _SKIP and (_HOST.match(h) or _IP.match(h)):
+                out.add(h)
     return out
 
 
@@ -205,13 +229,31 @@ def build(phishing, malware, date):
     return head + struct.pack('>%dq' % len(p), *p) + struct.pack('>%dq' % len(m), *m)
 
 
+def print_hosts(kind, path):
+    if kind == 'phishing':
+        hosts = read_phishing(path)
+    elif kind == 'malware':
+        hosts = read_hostfile(path)
+    else:
+        sys.exit(__doc__)
+    for h in sorted(hosts):
+        print(h)
+
+
 def main(argv):
+    if len(argv) == 4 and argv[1] == '--hosts':
+        print_hosts(argv[2], argv[3])
+        return
+    names = len(argv) > 1 and argv[1] == '--names'
+    if names:
+        argv = argv[:1] + argv[2:]
     if len(argv) != 6:
         sys.exit(__doc__)
     phishing_path, urlhaus_path, psl_path, top_path, out_path = argv[1:]
     psl = Suffixes(psl_path)
     top = read_top(top_path, TOP_SITES)
-    phishing = keep(read_phishing(phishing_path), psl, top)
+    read = read_names if names else read_phishing
+    phishing = keep(read(phishing_path), psl, top)
     malware = keep(read_hostfile(urlhaus_path), psl, top) - phishing
     if len(phishing) < 1000:
         sys.exit('Too few phishing hosts (%d): a source failed?' % len(phishing))
