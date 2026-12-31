@@ -84,7 +84,11 @@ def read_phishing(path):
 
 
 def read_hostfile(path):
-    """A hosts file ("127.0.0.1 host") or a plain list of hosts."""
+    """A hosts file ("127.0.0.1 host") or a plain list of hosts.
+
+    Any other line is skipped, so an error page sent in place of the list
+    gives no hosts instead of whatever word ends its lines.
+    """
     out = set()
     with open(path, encoding='utf-8', errors='replace') as f:
         for line in f:
@@ -92,6 +96,8 @@ def read_hostfile(path):
             if not line:
                 continue
             parts = line.split()
+            if len(parts) > 2 or (len(parts) == 2 and not _IP.match(parts[0])):
+                continue
             h = clean(parts[-1])
             if h:
                 out.add(h)
