@@ -134,15 +134,16 @@ jobs:
           wc -l phishing.txt urlhaus.txt top.csv
 
       # Our own copy of the names behind the list (B-1 backup): the tables
-      # and functions of Zero-Trust-Core's migration
-      # 20261231120000_safety_list_backup, reached as the role
+      # and functions of Zero-Trust-Core's migrations
+      # 20261231120000_safety_list_backup and
+      # 20261231123000_safety_list_backup_run_marker, reached as the role
       # zt_safety_writer, which may call those functions and nothing else.
       # Only site names go there, nothing about who visits what.
       #
       # Each day's names are recorded with the day. When Phishing.Database
       # does not answer, or its list is empty or less than half as long as
       # the last good one, the list is built from the names of the latest
-      # good day instead, and the run ends red after publishing so it is
+      # good run instead, and the run ends red after publishing so it is
       # seen. A problem with the database never stops a good download from
       # being published.
       - name: Keep a copy in our database
@@ -214,9 +215,13 @@ jobs:
           fi
 
       - name: Build the list
+        env:
+          # Names read back from our database are already cleaned; the
+          # builder takes them as they are.
+          NAMES: ${{ steps.backup.outputs.used == 'true' && '--names' || '' }}
         run: |
           set -o pipefail
-          python3 -I tool/update_safety_list.py "$RUNNER_TEMP/phishing.txt" "$RUNNER_TEMP/urlhaus.txt" \
+          python3 -I tool/update_safety_list.py $NAMES "$RUNNER_TEMP/phishing.txt" "$RUNNER_TEMP/urlhaus.txt" \
             "$RUNNER_TEMP/psl.dat" "$RUNNER_TEMP/top.csv" "$RUNNER_TEMP/safety-list.bin" \
             | tee "$RUNNER_TEMP/build.txt"
           # URLhaus answered, but not with a hosts list (an error page, or a

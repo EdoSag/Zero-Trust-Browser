@@ -4,7 +4,7 @@
 # Every site name the list is built from is kept in the suite's database
 # with the days the source listed it, so a source that disappears no longer
 # takes the record with it. The tables and functions come from
-# Zero-Trust-Core (supabase/migrations/20261231120000_safety_list_backup.sql).
+# Zero-Trust-Core (supabase/migrations, the two safety_list_backup files).
 # Only site names go there: nothing about who visits what.
 #
 # Needs psql and SAFETY_DB_URL, a connection string for the role

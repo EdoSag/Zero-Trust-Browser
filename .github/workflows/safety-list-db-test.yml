@@ -36,14 +36,15 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           repository: EdoSag/Zero-Trust-Core
-          ref: 8926f4f32b1101105180bbcb33fea4e041f7f46e
+          ref: e7ef45ad150f7e878bdcbe027e1c5407648203e5
           path: core
           sparse-checkout: supabase
 
       - name: A database with the backup's tables and the job's role
         run: |
           psql -q -v ON_ERROR_STOP=1 -f core/supabase/tests/00_supabase_stub.sql \
-            -f core/supabase/migrations/20261231120000_safety_list_backup.sql
+            -f core/supabase/migrations/20261231120000_safety_list_backup.sql \
+            -f core/supabase/migrations/20261231123000_safety_list_backup_run_marker.sql
           # A password for this throwaway database only.
           psql -q -v ON_ERROR_STOP=1 -c "alter role zt_safety_writer login password 'throwaway'"
 
