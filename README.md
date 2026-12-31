@@ -408,6 +408,42 @@ run still passes and the list carries phishing sites only.
 Phishing.Database serves its list from `phish.co.za/latest/` (the address its
 README gives), no longer from its GitHub repository.
 
+**Our own copy of the names.** The published file holds hashes, so it cannot
+be turned back into a list. With the `SAFETY_DB_URL` secret set, the
+workflow also keeps every site name it builds from in the suite's database
+(tables `zt_safety_hosts` and `zt_safety_runs`, from Zero-Trust-Core's
+migration `20261231120000_safety_list_backup`), with the first and last day
+the source listed it. Only site names go there, nothing about who visits
+what.
+
+- When Phishing.Database does not answer, or its list comes back empty or
+  less than half as long as the last good one, the list is built from the
+  names of the latest good day in the database. It is still published, and
+  the run then ends red so the missing source is noticed. If the source
+  really shrank, run the workflow by hand with "accept a shorter list"
+  ticked.
+- A problem with the database never stops a good download from being
+  published; the run only warns.
+- "Load the archive", ticked once in a run by hand, also stores every name
+  Phishing.Database listed in the past.
+
+`SAFETY_DB_URL` is a Postgres connection string for the role
+`zt_safety_writer`, which may call the backup's four functions and nothing
+else. One-time setup, by the project owner:
+
+1. In the Supabase SQL editor, give the role a password of your own:
+   `alter role zt_safety_writer login password '...';`
+2. In the dashboard's Connect panel, copy the **Session pooler** string
+   (GitHub's runners have no IPv6, which the direct address needs). Replace
+   its user `postgres.<project ref>` with `zt_safety_writer.<project ref>`
+   and its password with the one from step 1.
+3. Save it as the `SAFETY_DB_URL` secret (Settings > Secrets and variables >
+   Actions).
+
+Without the secret the workflow works as before and warns that no copy is
+kept. `tool/test_safety_list_db.sh` tries the database side on a throwaway
+Postgres (the "Safety list database test" workflow).
+
 ## Build from source
 
 Flutter 3.47.9, the version CI pins (3.50 deprecates `material.dart` and

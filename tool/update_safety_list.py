@@ -33,6 +33,13 @@ File (before gzip), a text header ending in an empty line, then binary:
 Usage:
 
     python3 -I tool/update_safety_list.py PHISHING URLHAUS PSL TOP OUT
+
+    python3 -I tool/update_safety_list.py --hosts phishing|malware FILE
+
+The second form prints a source file's site names, cleaned, one a line and
+sorted: what tool/safety_list_db.sh keeps in our database. Nothing is
+filtered out there, so a list rebuilt from the database goes through the
+same top-sites rule as one built from the download.
 """
 
 import datetime
@@ -205,7 +212,21 @@ def build(phishing, malware, date):
     return head + struct.pack('>%dq' % len(p), *p) + struct.pack('>%dq' % len(m), *m)
 
 
+def print_hosts(kind, path):
+    if kind == 'phishing':
+        hosts = read_phishing(path)
+    elif kind == 'malware':
+        hosts = read_hostfile(path)
+    else:
+        sys.exit(__doc__)
+    for h in sorted(hosts):
+        print(h)
+
+
 def main(argv):
+    if len(argv) == 4 and argv[1] == '--hosts':
+        print_hosts(argv[2], argv[3])
+        return
     if len(argv) != 6:
         sys.exit(__doc__)
     phishing_path, urlhaus_path, psl_path, top_path, out_path = argv[1:]

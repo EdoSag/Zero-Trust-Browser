@@ -1,0 +1,54 @@
+# Tries the safety list's database backup (tool/safety_list_db.sh) on a
+# throwaway Postgres: the real migration from Zero-Trust-Core, the job's
+# role, made-up names. Runs when the backup's files change; it never
+# touches the real database or the published list.
+name: Safety list database test
+
+on:
+  pull_request:
+    paths:
+      - tool/safety_list_db.sh
+      - tool/safety_list_db.sql
+      - tool/test_safety_list_db.sh
+      - tool/update_safety_list.py
+      - .github/workflows/safety-list-db-test.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: postgres }
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-retries 10
+    env: { PGHOST: localhost, PGUSER: postgres, PGPASSWORD: postgres }
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+      # The tables and functions as Zero-Trust-Core defines them, by commit.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          repository: EdoSag/Zero-Trust-Core
+          ref: 8926f4f32b1101105180bbcb33fea4e041f7f46e
+          path: core
+          sparse-checkout: supabase
+
+      - name: A database with the backup's tables and the job's role
+        run: |
+          psql -q -v ON_ERROR_STOP=1 -f core/supabase/tests/00_supabase_stub.sql \
+            -f core/supabase/migrations/20261231120000_safety_list_backup.sql
+          # A password for this throwaway database only.
+          psql -q -v ON_ERROR_STOP=1 -c "alter role zt_safety_writer login password 'throwaway'"
+
+      - name: Record, refuse, fall back, load the archive
+        env:
+          # The address names the role, so the job's PGUSER is not used.
+          SAFETY_DB_URL: postgresql://zt_safety_writer:throwaway@localhost:5432/postgres
+        run: tool/test_safety_list_db.sh
